@@ -15,4 +15,5 @@ export const customerAuthService = {
   logout: () => apiRequest(base, '/api/auth/logout', { method: 'POST', auth: false, headers: { Authorization: `Bearer ${sessionStorage.getItem('authToken') || ''}` } }),
   me: () => apiRequest(base, '/api/customers/me'),
   updateName: (name) => apiRequest(base, '/api/customers/me/name', { method: 'PUT', body: JSON.stringify({ name }) }),
+  submitSupportTicket: (message) => apiRequest(base, '/api/customers/me/support-tickets', { method: 'POST', body: JSON.stringify({ message }) }),
 };

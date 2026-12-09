@@ -9,6 +9,11 @@ const PAYMENT_BASE_URL = serviceBaseUrl('payment', import.meta.env);
 const request = (path, options = {}) => apiRequest(PAYMENT_BASE_URL, path, options);
 export const getPaymentCapabilities = () => request('/api/v1/payments/capabilities');
 
+export const getAdminPayments = () => request('/api/v1/payments/admin');
+
+export const recordManualPendingPayment = (data) =>
+  request('/api/v1/payments/admin', { method: 'POST', body: JSON.stringify(data) });
+
 export const isPaymentServiceUnavailable = (error) => error?.name === 'TypeError' || Number(error?.status) >= 500;
 
 export const normalizePayment = (payment = {}) => ({

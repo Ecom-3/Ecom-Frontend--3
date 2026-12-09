@@ -617,6 +617,12 @@ const PaymentOptions = () => {
         </Box>
       </section>
     </main>
+    {(existingOrder || cartItems.length > 0) && <Box className="payment-sticky-footer">
+      <Box className="payment-sticky-footer-content">
+        <Box className="payment-sticky-total"><span>{existingOrder ? 'Order total · Amount to be paid' : `${cartItems.length} ${cartItems.length === 1 ? 'item' : 'items'} · Amount to be paid`}</span><strong>{formatCurrency(summary.total)}</strong></Box>
+        <Button className="payment-sticky-action" variant="contained" disabled={status === 'submitting' || Boolean(checkoutBlock)} onClick={() => pay()}>{status === 'submitting' ? <><CircularProgress size={18} color="inherit" /> Placing Order…</> : <>Place Order <strong>{formatCurrency(summary.total)}</strong><ChevronRightIcon /></>}</Button>
+      </Box>
+    </Box>}
   </Box>;};
 
 export default PaymentOptions;

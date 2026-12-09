@@ -1,3 +1,4 @@
+import { normalizeImageUrl } from './imageUrl.js';
 export const parseVariantAttributes = (attributes) => {
   if (attributes && typeof attributes === 'object' && !Array.isArray(attributes)) return attributes;
   if (typeof attributes !== 'string') return {};
@@ -35,7 +36,7 @@ export const variantChoiceLabel = (variant) => {
 export const normalizeProductImageUrl = (value) => {
   const url = String(value || '').trim();
   if (!url || /^(?:https?:)?\/\/(?:www\.)?(?:loremflickr\.com|source\.unsplash\.com)(?:\/|$)/i.test(url)) return '';
-  if (/^(?:https?:\/\/|data:image\/)/i.test(url)) return url;
+  if (/^(?:https?:\/\/|data:image\/)/i.test(url)) return normalizeImageUrl(url);
   if (/^[a-z][a-z\d+.-]*:/i.test(url)) return '';
   return url;
 };

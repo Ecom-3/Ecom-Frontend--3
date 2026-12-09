@@ -61,6 +61,24 @@ export default function AdminDashboardPage({ user, orders = [], products = [], i
   const recentOrders = [...rangeOrders].sort((a, b) => (asDate(b)?.getTime() || 0) - (asDate(a)?.getTime() || 0)).slice(0, 5);
   const metricValue = (value, error = '') => !metricsLoaded || error ? '—' : Number(value || 0).toLocaleString('en-IN');
 
+  if (user?.role === 'store-manager') {
+    const pendingOrders = rangeOrders.filter((order) => ['CREATED', 'NEW', 'CONFIRMED', 'PROCESSING'].includes(String(order.status || '').toUpperCase()));
+    return <Box sx={{ display: 'grid', gap: 1.2 }}>
+      {(ordersError || inventoryError) && <Alert severity="error">{ordersError || inventoryError}</Alert>}
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><FormControl size="small"><Select value={range} onChange={(event) => setRange(event.target.value)} sx={{ minWidth: 140, bgcolor: '#fff', fontSize: 12 }}><MenuItem value="7">Last 7 Days</MenuItem><MenuItem value="30">Last 30 Days</MenuItem><MenuItem value="90">Last 90 Days</MenuItem><MenuItem value="all">All Time</MenuItem></Select></FormControl></Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 1.2, '@media(max-width:800px)': { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' } }}>
+        <DashboardMetric label="Orders" value={metricValue(rangeOrders.length, ordersError)} icon={<ShoppingCartOutlinedIcon/>} color="#159c55" background="#effcf3"/>
+        <DashboardMetric label="Pending Action" value={metricValue(pendingOrders.length, ordersError)} icon={<HistoryOutlinedIcon/>} color="#e78924" background="#fff8ee"/>
+        <DashboardMetric label="Delivered" value={metricValue(deliveredOrders.length, ordersError)} icon={<CheckCircleOutlineOutlinedIcon/>} color="#7851df" background="#f6f2ff"/>
+        <DashboardMetric label="Sales" value={metricsLoaded && !ordersError ? money(revenue) : '-'} icon={<AssessmentOutlinedIcon/>} color="#139957" background="#f0fbf4"/>
+      </Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 1.2, '@media(max-width:850px)': { gridTemplateColumns: '1fr' } }}>
+        <Panel><PanelHeading icon={<AssessmentOutlinedIcon/>} title="Store Sales Trend" action={<Typography variant="caption" color="text.secondary">{user?.store || 'Assigned store'}</Typography>}/>{!metricsLoaded || ordersError ? <Typography color="text.secondary" py={4}>Sales analytics are unavailable.</Typography> : chartData.length ? <ResponsiveContainer width="100%" height={170}><AreaChart data={chartData}><CartesianGrid stroke="#eaf0ed" vertical={false}/><XAxis dataKey="date" tick={{ fontSize: 10 }}/><YAxis width={42} tick={{ fontSize: 10 }} tickFormatter={(value) => value >= 1000 ? 'Rs ' + Math.round(value / 1000) + 'k' : 'Rs ' + value}/><Tooltip formatter={(value) => money(value)}/><Area type="monotone" dataKey="total" name="Sales" stroke="#12994f" fill="#19a45a33" strokeWidth={2}/></AreaChart></ResponsiveContainer> : <Typography color="text.secondary" py={4}>No sales recorded for this period.</Typography>}</Panel>
+        <Panel><PanelHeading icon={<ShoppingCartOutlinedIcon/>} title="Recent Store Orders" action={onViewOrders && <Button size="small" onClick={onViewOrders}>View Orders</Button>}/>{!metricsLoaded ? <Typography color="text.secondary" py={3}>Loading orders...</Typography> : recentOrders.length ? <Box sx={{ display: 'grid' }}>{recentOrders.slice(0, 5).map((order) => <Box key={order.id} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, py: .8, borderTop: '1px solid #edf1ef' }}><Box sx={{ minWidth: 0 }}><Typography fontSize={11} fontWeight={750} noWrap>{order.orderNumber || String(order.id || '').slice(0, 12)}</Typography><Typography variant="caption" color="text.secondary">{order.status || 'CREATED'}</Typography></Box><Typography fontSize={11} fontWeight={800}>{money(orderTotal(order))}</Typography></Box>)}</Box> : <Typography color="text.secondary" py={3}>No store orders in this period.</Typography>}</Panel>
+      </Box>
+      <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }}>Analytics for {user?.store || 'your assigned store'}</Typography>
+    </Box>;
+  }
   return <Box sx={{ display: 'grid', gap: 1.15 }}>
     {(ordersError || customerError) && <Alert severity="error">{ordersError || `Customer metric unavailable: ${customerError}`}</Alert>}
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', mb: -.25 }}><FormControl size="small"><Select value={range} onChange={(event) => setRange(event.target.value)} sx={{ minWidth: 140, bgcolor: '#fff', fontSize: 12, '& .MuiSelect-select': { py: .8 } }}><MenuItem value="7">Last 7 Days</MenuItem><MenuItem value="30">Last 30 Days</MenuItem><MenuItem value="90">Last 90 Days</MenuItem><MenuItem value="all">All Time</MenuItem></Select></FormControl></Box>

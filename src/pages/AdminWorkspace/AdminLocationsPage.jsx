@@ -7,6 +7,7 @@ import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import MoreVertOutlinedIcon from '@mui/icons-material/MoreVertOutlined';
 import FormatListBulletedOutlinedIcon from '@mui/icons-material/FormatListBulletedOutlined';
 import KeyboardArrowLeftOutlinedIcon from '@mui/icons-material/KeyboardArrowLeftOutlined';
@@ -17,7 +18,7 @@ import { openStreetMapEmbedUrl, openStreetMapLocationUrl } from '../../services/
 const normalize = (value) => String(value || '').trim().toLowerCase();
 const Metric = ({ title, value, icon, tone, tint, footnote }) => <Box sx={{ minHeight: 74, p: 1.4, display: 'flex', alignItems: 'center', gap: 1.2, border: `1px solid ${tone}22`, borderRadius: 2, background: `linear-gradient(115deg,${tint},#fff)` }}><Box sx={{ width: 40, height: 40, borderRadius: 1.5, display: 'grid', placeItems: 'center', color: tone, bgcolor: `${tone}20`, '& svg': { fontSize: 21 } }}>{icon}</Box><Box><Typography variant="caption" fontWeight={700}>{title}</Typography><Typography fontSize={21} fontWeight={850} sx={{ lineHeight: 1.15 }}>{value}</Typography>{footnote&&<Typography variant="caption" color="success.dark">{footnote}</Typography>}</Box></Box>;
 
-export default function AdminLocationsPage({ records = [], stores = [], products = [], orders = [], onView, onEdit, onCreate, onExport }) {
+export default function AdminLocationsPage({ records = [], stores = [], products = [], orders = [], onView, onEdit, onToggle, onDelete, onCreate, onExport }) {
   const [query, setQuery] = useState('');
   const [city, setCity] = useState('All Cities');
   const [storeFilter, setStoreFilter] = useState('All Stores');
@@ -74,8 +75,8 @@ export default function AdminLocationsPage({ records = [], stores = [], products
               <Box component="td"><Box sx={{ display: 'flex', alignItems: 'center', gap: .45 }}><StorefrontOutlinedIcon sx={{ color: '#087451', fontSize: 14 }}/>{storesFor(record).length}</Box></Box>
               <Box component="td"><Box sx={{ display: 'flex', alignItems: 'center', gap: .45 }}><Inventory2OutlinedIcon sx={{ color: '#087451', fontSize: 14 }}/>{productsFor(record)}</Box></Box>
               <Box component="td"><Typography fontSize={10} fontWeight={700}>{locationOrders(record)}</Typography></Box>
-              <Box component="td"><Chip size="small" label={record.status || 'Active'} sx={{ height: 21, fontSize: 9, fontWeight: 800, color: normalize(record.status) === 'inactive' ? '#a45b00' : '#087443', bgcolor: normalize(record.status) === 'inactive' ? '#fff0dc' : '#e5f6e9' }}/></Box>
-              <Box component="td" sx={{ whiteSpace: 'nowrap' }}><Tooltip title="View location"><IconButton size="small" onClick={() => onView(record)}><VisibilityOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip><Tooltip title="Edit location"><IconButton size="small" onClick={() => onEdit(record)}><EditOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip><Tooltip title="Open map"><IconButton size="small" disabled={!Number.isFinite(Number(record.latitude)) || !Number.isFinite(Number(record.longitude))} component="a" href={Number.isFinite(Number(record.latitude)) && Number.isFinite(Number(record.longitude)) ? openStreetMapLocationUrl({ lat: record.latitude, lng: record.longitude }) : undefined} target="_blank" rel="noreferrer"><MoreVertOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip></Box>
+              <Box component="td"><Select size="small" aria-label={`Status for ${record.name || 'location'}`} value={normalize(record.status) === 'inactive' ? 'Inactive' : 'Active'} onChange={() => onToggle?.(record)} sx={{ minWidth: 96, height: 25, fontSize: 9, fontWeight: 800, color: normalize(record.status) === 'inactive' ? '#a45b00' : '#087443', bgcolor: normalize(record.status) === 'inactive' ? '#fff0dc' : '#e5f6e9', '.MuiOutlinedInput-notchedOutline': { border: 0 } }}><MenuItem value="Active">Active</MenuItem><MenuItem value="Inactive">Inactive</MenuItem></Select></Box>
+              <Box component="td" sx={{ whiteSpace: 'nowrap' }}><Tooltip title="View location"><IconButton size="small" onClick={() => onView(record)}><VisibilityOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip><Tooltip title="Edit location"><IconButton size="small" onClick={() => onEdit(record)}><EditOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip><Tooltip title="Delete location"><IconButton size="small" onClick={() => onDelete?.(record)} sx={{ color: '#b42318' }}><DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip><Tooltip title="Open map"><IconButton size="small" disabled={!Number.isFinite(Number(record.latitude)) || !Number.isFinite(Number(record.longitude))} component="a" href={Number.isFinite(Number(record.latitude)) && Number.isFinite(Number(record.longitude)) ? openStreetMapLocationUrl({ lat: record.latitude, lng: record.longitude }) : undefined} target="_blank" rel="noreferrer"><MoreVertOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip></Box>
             </Box>)}{!visible.length&&<Box component="tr"><Box component="td" colSpan={8} sx={{ py: 5, textAlign: 'center', color: '#6b7972' }}>No locations match these filters.</Box></Box>}</Box>
           </Box>
         </Box>}

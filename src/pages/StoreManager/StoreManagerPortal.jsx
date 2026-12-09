@@ -3,7 +3,15 @@ import { useManagerOrders } from '../../hooks/useManagerOrders';
 import { storeManagerNavItems as navItems } from '../../config/storeManagerNavigation';
 import { useContext, useEffect, useState } from 'react';
 import { Alert, Autocomplete, Avatar, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Select, TextField, Typography } from '@mui/material';
+import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import MenuIcon from '@mui/icons-material/Menu';
+import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
+import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
+import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import MyLocationOutlinedIcon from '@mui/icons-material/MyLocationOutlined';
@@ -15,8 +23,8 @@ import { clearDeliveryQuoteCache, createImage, createStoreDeliveryZone, createSt
 import { adaptProduct, adaptStoreProduct } from '../../services/catalogAdapter.js';
 import { collectionStore, staffProfileStore } from '../../services/localDataService';
 import { validateStaffPasswordChange } from '../../utils/staffPasswordValidation.js';
+import { normalizeImageUrl } from '../../utils/imageUrl.js';
 import { profileModeRequiresAssignedStore, profileModeWaitsForAssignedStore } from '../../utils/storeManagerProfileMode.js';
-import { summarizeOrders } from '../AdminWorkspace/adminReportData.js';
 import { DELIVERY_MODE_OPTIONS } from '../../utils/storeDelivery.js';
 import { toStoreManagerImagePayload, toStoreManagerProductPayload, toStoreManagerVariantPayload, validateStoreManagerProductForm } from './storeManagerProductForm.js';
 import logo from '../../assets/images/logo.png';
@@ -359,7 +367,7 @@ const StoreManagerProductsPage = () => {
 
   const visibleProducts = products.filter((product) => `${product.name} ${product.sku} ${product.brand || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   const setField = (key, value) => setForm((current) => ({ ...current, [key]:value }));
-  const updateAsset = (field, index, key, value) => setForm((current) => ({ ...current, [field]:current[field].map((item, itemIndex) => itemIndex === index ? { ...item, [key]:value } : item) }));
+  const updateAsset = (field, index, key, value) => setForm((current) => ({ ...current, [field]:current[field].map((item, itemIndex) => itemIndex === index ? { ...item, [key]:field === 'images' && key === 'url' ? normalizeImageUrl(value) : value } : item) }));
 
   return <StoreManagerShell active="products" store={store}>
     <Box className="sm-page-title" sx={{ justifyContent:'space-between', gap:2, flexWrap:'wrap' }}>
@@ -376,7 +384,7 @@ const StoreManagerProductsPage = () => {
     {loading ? <Box sx={{ display:'flex', justifyContent:'center', p:5 }}><CircularProgress/></Box>
       : visibleProducts.length ? <Box sx={{ display:'grid', gap:1.5 }}>
         {visibleProducts.map((product) => <Box key={product.id} sx={{ display:'flex', alignItems:'center', gap:2, p:2, border:'1px solid #d8e4df', borderRadius:2, bgcolor:'#fff', flexWrap:'wrap' }}>
-          {product.images?.[0]?.url && <img src={product.images[0].url} alt="" style={{ width:56, height:56, objectFit:'cover', borderRadius:8 }}/>}
+          {product.images?.[0]?.url && <img src={normalizeImageUrl(product.images[0].url)} alt="" style={{ width:56, height:56, objectFit:'cover', borderRadius:8 }}/>}
           <Box sx={{ flex:1, minWidth:180 }}><Typography fontWeight={800}>{product.name}</Typography><Typography variant="body2" color="text.secondary">{product.sku} · {product.categoryName || 'Uncategorized'}{product.brand ? ` · ${product.brand}` : ''}</Typography></Box>
           <Chip size="small" label={product.locationAvailable === false ? 'UNAVAILABLE' : product.status}/>
           <Button size="small" variant={product.locationAvailable === false ? 'outlined' : 'contained'} onClick={() => toggleAvailability(product)}>{product.locationAvailable === false ? 'Unavailable' : 'Available'}</Button>
@@ -423,7 +431,7 @@ const StoreManagerProductsPage = () => {
           <Box sx={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:1 }}><Typography fontWeight={800}>Product images</Typography><Button size="small" onClick={() => setField('images', [...(form.images || []), { url:'', altText:'' }])}>Add Image</Button></Box>
           {errors.images && <Alert severity="error">{errors.images}</Alert>}
           {(form.images || []).map((image, index) => <Box key={image.id || `image-${index}`} sx={{ display:'grid', gridTemplateColumns:{ xs:'1fr', sm:'2fr 1fr auto' }, gap:1, alignItems:'center' }}>
-            <TextField size="small" type="url" label="Google Drive image URL" value={image.url || ''} onChange={(event) => updateAsset('images', index, 'url', event.target.value)} placeholder="Paste a Google Drive image link" helperText="Share the image so anyone with the link can view it."/>
+            <TextField size="small" type="url" label="Image URL" value={image.url || ''} onChange={(event) => updateAsset('images', index, 'url', event.target.value)} placeholder="Paste an image or Google Drive link" helperText="Share the image so anyone with the link can view it."/>
             <TextField size="small" label="Alt text" value={image.altText || ''} onChange={(event) => updateAsset('images', index, 'altText', event.target.value)}/>
             <Button color="error" size="small" onClick={() => setField('images', form.images.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
           </Box>)}
@@ -706,15 +714,64 @@ const StoreOrdersPage = () => {
 const StoreManagerDashboard = () => {
   const { user } = useContext(AppContext);
   const { store } = useAssignedStore(user);
-  const { orders: visibleOrders } = useManagerOrders(store?.id, user?.id);
-  const orderSummary = summarizeOrders(visibleOrders);
+  const { orders: visibleOrders, error: ordersError, loading: ordersLoading } = useManagerOrders(store?.id, user?.id);
+  const [range, setRange] = useState('30');
+  const [products, setProducts] = useState([]);
+  useEffect(() => {
+    let active = true;
+    if (!store?.id) { setProducts([]); return () => { active = false; }; }
+    fetchStoreProducts(store.id).then((items) => { if (active) setProducts(items); }).catch(() => { if (active) setProducts([]); });
+    return () => { active = false; };
+  }, [store?.id]);
+  const rangeOrders = visibleOrders.filter((order) => {
+    if (range === 'all') return true;
+    const date = new Date(order.createdAt || order.createdDate || order.orderDate || order.date || '');
+    return Number.isNaN(date.getTime()) || date >= new Date(Date.now() - Number(range) * 86400000);
+  });
+  const status = (order) => String(order.status || 'CREATED').replaceAll('_', ' ').toUpperCase();
+  const cancelledOrders = rangeOrders.filter((order) => ['CANCELLED', 'REJECTED'].includes(status(order)));
+  const completedOrders = rangeOrders.filter((order) => ['DELIVERED', 'COMPLETED'].includes(status(order)));
+  const createdOrders = rangeOrders.filter((order) => ['CREATED', 'NEW'].includes(status(order)));
+  const revenue = rangeOrders.filter((order) => !['CANCELLED', 'REJECTED'].includes(status(order))).reduce((sum, order) => sum + Number(order.totalAmount || order.total || order.amount || 0), 0);
+  const customers = new Set(rangeOrders.map((order) => order.customerId || order.customer?.id || order.customerEmail || order.customer?.email).filter(Boolean)).size;
+  const statusItems = [
+    { label:'Created', value:createdOrders.length }, { label:'Confirmed', value:rangeOrders.filter((order) => status(order) === 'CONFIRMED').length },
+    { label:'Processing', value:rangeOrders.filter((order) => status(order) === 'PROCESSING').length }, { label:'Shipped', value:rangeOrders.filter((order) => status(order) === 'SHIPPED').length },
+    { label:'Delivered', value:completedOrders.length }, { label:'Cancelled', value:cancelledOrders.length },
+  ];
+  const statusColors = ['#17a85a', '#1184e8', '#8757e8', '#f29b22', '#36b34a', '#e84d5b'];
+  const chartOrders = [...rangeOrders].filter((order) => !['CANCELLED', 'REJECTED'].includes(status(order))).sort((a, b) => new Date(a.createdAt || a.createdDate || a.orderDate || a.date || 0) - new Date(b.createdAt || b.createdDate || b.orderDate || b.date || 0));
+  const salesByDay = new Map();
+  chartOrders.forEach((order) => {
+    const date = new Date(order.createdAt || order.createdDate || order.orderDate || order.date || '');
+    if (Number.isNaN(date.getTime())) return;
+    const label = date.toLocaleDateString('en-IN', { day:'2-digit', month:'short' });
+    salesByDay.set(label, (salesByDay.get(label) || 0) + Number(order.totalAmount || order.total || order.amount || 0));
+  });
+  const salesTrend = [...salesByDay.entries()].map(([day, sales]) => ({ day, sales })).slice(-12);
+  const recentOrders = [...rangeOrders].sort((a, b) => new Date(b.createdAt || b.createdDate || b.orderDate || b.date || 0) - new Date(a.createdAt || a.createdDate || a.orderDate || a.date || 0)).slice(0, 5);
+  const panelSx = { p:1.5, bgcolor:'#fff', border:'1px solid #dce8e2', borderRadius:2, minWidth:0, boxShadow:'0 4px 14px rgba(15,74,52,.045)' };
+  const metric = (label, value, color, icon) => <Box key={label} sx={{ minWidth:0, minHeight:68, display:'flex', alignItems:'center', gap:1, p:1.2, border:'1px solid #dce8e2', borderRadius:2, background:'#fff' }}><Box sx={{ width:36, height:36, display:'grid', placeItems:'center', borderRadius:1.5, bgcolor:'#eff7f2', color }}>{icon}</Box><Box><Typography variant="caption" sx={{ fontSize:10, fontWeight:700, color:'#42534b' }}>{label}</Typography><Typography sx={{ fontSize:19, fontWeight:850, lineHeight:1.1 }}>{value}</Typography></Box></Box>;
   return <StoreManagerShell active="dashboard" store={store}>
-    <Box className="sm-page-title"><Box><Typography variant="h4">Welcome back, {user?.name || 'Store Manager'}</Typography><Typography>{store?.name || user?.store}</Typography></Box></Box>
-    <Box className="sm-stat-grid">{[['Orders', orderSummary.total], ['Active Orders', visibleOrders.filter((order) => !['DELIVERED', 'Delivered', 'CANCELLED', 'Cancelled'].includes(order.status)).length], ['Revenue', money(orderSummary.revenue)], ['Store Status', store?.status || 'Active']].map(([label, value]) => <Box className="sm-stat" key={label}><Typography>{label}</Typography><Typography variant="h5">{value}</Typography></Box>)}</Box>
-    <Box className="sm-actions"><Button variant="contained" onClick={() => window.location.assign('/store-manager/delivery-radius')}>Manage Delivery Radius</Button><Button variant="outlined" onClick={() => window.location.assign('/store-manager/orders')}>View Orders</Button></Box>
+    <Box className="sm-page-title"><Box><Typography variant="h4">Welcome back, {user?.name || 'Store Manager'}</Typography><Typography>Live operational data for {store?.name || user?.store || 'your assigned store'}.</Typography></Box><Select size="small" value={range} onChange={(event) => setRange(event.target.value)} sx={{ minWidth:145, bgcolor:'#fff' }}><MenuItem value="7">Last 7 Days</MenuItem><MenuItem value="30">Last 30 Days</MenuItem><MenuItem value="90">Last 90 Days</MenuItem><MenuItem value="all">All Time</MenuItem></Select></Box>
+    {ordersError && <Alert severity="error" sx={{ mb:1.5 }}>{ordersError}</Alert>}
+    <Box sx={{ display:'grid', gridTemplateColumns:'repeat(4,minmax(0,1fr))', gap:1.1, '@media(max-width:900px)':{gridTemplateColumns:'repeat(2,minmax(0,1fr))'} }}>
+      {metric('Total Orders', rangeOrders.length, '#159c55', <ShoppingCartOutlinedIcon/>)}{metric('Created Orders', createdOrders.length, '#1279de', <HistoryOutlinedIcon/>)}{metric('Completed Orders', completedOrders.length, '#7851df', <CheckCircleOutlineOutlinedIcon/>)}{metric('Cancelled Orders', cancelledOrders.length, '#db4555', <CancelOutlinedIcon/>)}
+    </Box>
+    <Box sx={{ display:'grid', gridTemplateColumns:'repeat(4,minmax(0,1fr))', gap:1, mt:1, '@media(max-width:900px)':{gridTemplateColumns:'repeat(2,minmax(0,1fr))'} }}>
+      {metric('Customers', customers, '#159c55', <PeopleAltOutlinedIcon/>)}{metric('Products', products.length, '#159c75', <Inventory2OutlinedIcon/>)}{metric('Store Status', store?.status || 'Active', '#1279de', <StorefrontOutlinedIcon/>)}{metric('Revenue', money(revenue), '#139957', <AssessmentOutlinedIcon/>)}
+    </Box>
+    <Box sx={{ display:'grid', gridTemplateColumns:'1.7fr 1fr 1fr', gap:1.2, mt:1.2, '@media(max-width:1100px)':{gridTemplateColumns:'1fr 1fr'}, '@media(max-width:700px)':{gridTemplateColumns:'1fr'} }}>
+      <Box sx={{...panelSx,minHeight:245}}><Box sx={{display:'flex',justifyContent:'space-between',mb:1}}><Typography fontWeight={750}>Revenue Overview</Typography><Box sx={{textAlign:'right'}}><Typography variant="caption">Total Revenue</Typography><Typography fontWeight={850}>{money(revenue)}</Typography></Box></Box>{ordersLoading?<Typography color="text.secondary" py={5}>Loading sales data...</Typography>:salesTrend.length?<ResponsiveContainer width="100%" height={175}><AreaChart data={salesTrend}><defs><linearGradient id="storeManagerRevenue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#19a45a" stopOpacity={0.27}/><stop offset="100%" stopColor="#19a45a" stopOpacity={0.02}/></linearGradient></defs><CartesianGrid stroke="#eaf0ed" vertical={false}/><XAxis dataKey="day" tick={{fontSize:9}} axisLine={false} tickLine={false}/><YAxis width={42} tick={{fontSize:9}} axisLine={false} tickLine={false}/><Tooltip formatter={(value)=>money(value)}/><Area type="monotone" dataKey="sales" stroke="#12994f" strokeWidth={2.5} fill="url(#storeManagerRevenue)" dot={{r:2}}/></AreaChart></ResponsiveContainer>:<Typography color="text.secondary" py={5}>No dated sales for this period.</Typography>}</Box>
+      <Box sx={{...panelSx,minHeight:245}}><Typography fontWeight={750} mb={1}>Order Status</Typography>{ordersLoading?<Typography color="text.secondary" py={5}>Loading order data...</Typography>:<Box sx={{display:'grid',gridTemplateColumns:'1fr 1fr',alignItems:'center',gap:.5}}><Box sx={{position:'relative',height:170}}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={statusItems} dataKey="value" nameKey="label" innerRadius="60%" outerRadius="86%" paddingAngle={2} stroke="none">{statusItems.map((item,index)=><Cell key={item.label} fill={statusColors[index]}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer><Box sx={{position:'absolute',inset:0,display:'grid',alignContent:'center',justifyContent:'center',pointerEvents:'none',textAlign:'center'}}><Typography fontWeight={850}>{rangeOrders.length}</Typography><Typography variant="caption">Total Orders</Typography></Box></Box><Box sx={{display:'grid',gap:.5}}>{statusItems.map((item,index)=><Box key={item.label} sx={{display:'flex',alignItems:'center',gap:.6}}><Box sx={{width:7,height:7,borderRadius:'50%',bgcolor:statusColors[index]}}/><Typography variant="caption" sx={{flex:1,fontSize:9}}>{item.label}</Typography><Typography variant="caption" fontWeight={700}>{item.value}</Typography></Box>)}</Box></Box>}</Box>
+      <Box sx={{...panelSx,minHeight:245}}><Typography fontWeight={750} mb={1}>Store Overview</Typography><Box sx={{display:'grid',gap:1.3,py:.8}}><Box><Typography variant="caption" color="text.secondary">Store</Typography><Typography fontWeight={750}>{store?.name || user?.store || 'Assigned store'}</Typography></Box><Box><Typography variant="caption" color="text.secondary">Location</Typography><Typography fontWeight={650}>{store?.location || store?.city || 'Not set'}</Typography></Box><Box><Typography variant="caption" color="text.secondary">Status</Typography><Chip size="small" label={store?.status || 'Active'} color={(store?.status || 'Active') === 'Active' ? 'success' : 'default'}/></Box><Button variant="contained" onClick={() => window.location.assign('/store-manager/delivery-radius')}>Manage Delivery Radius</Button></Box></Box>
+    </Box>
+    <Box sx={{display:'grid',gridTemplateColumns:'1.3fr 1fr',gap:1.2,mt:1.2,'@media(max-width:900px)':{gridTemplateColumns:'1fr'}}}>
+      <Box sx={panelSx}><Box sx={{display:'flex',justifyContent:'space-between',alignItems:'center',mb:1}}><Typography fontWeight={750}>Recent Orders</Typography><Button size="small" onClick={()=>window.location.assign('/store-manager/orders')}>View All</Button></Box>{ordersLoading?<Typography color="text.secondary" py={3}>Loading orders...</Typography>:recentOrders.length?<Box sx={{overflowX:'auto'}}><Box component="table" sx={{width:'100%',minWidth:580,borderCollapse:'collapse','& th':{textAlign:'left',fontSize:10,color:'#66766e',p:.8},'& td':{p:.8,borderTop:'1px solid #edf1ef',fontSize:10}}}><Box component="thead"><Box component="tr">{['Order ID','Customer','Status','Amount'].map((heading)=><Box component="th" key={heading}>{heading}</Box>)}</Box></Box><Box component="tbody">{recentOrders.map((order)=><Box component="tr" key={order.id}><Box component="td" sx={{fontWeight:700}}>{order.orderNumber || String(order.id||'').slice(0,14)}</Box><Box component="td">{order.customer?.name || order.customerName || 'Customer'}</Box><Box component="td"><Chip size="small" label={order.status || 'CREATED'} sx={{height:20,fontSize:9,bgcolor:'#e8f5ec',color:'#087443',fontWeight:750}}/></Box><Box component="td" sx={{fontWeight:800}}>{money(order.totalAmount || order.total || order.amount || 0)}</Box></Box>)}</Box></Box></Box>:<Typography color="text.secondary" py={3}>No orders for this period.</Typography>}</Box>
+      <Box sx={panelSx}><Box sx={{display:'flex',justifyContent:'space-between',alignItems:'center',mb:1}}><Typography fontWeight={750}>Store Products</Typography><Button size="small" onClick={()=>window.location.assign('/store-manager/products')}>View Products</Button></Box>{products.length?products.slice(0,5).map((product)=><Box key={product.id} sx={{display:'flex',justifyContent:'space-between',gap:1,py:.8,borderTop:'1px solid #edf1ef'}}><Typography fontSize={11} fontWeight={700} noWrap>{product.name}</Typography><Chip size="small" label={product.available===false || product.status==='INACTIVE'?'Unavailable':'Available'} color={product.available===false || product.status==='INACTIVE'?'default':'success'} sx={{height:20,fontSize:9}}/></Box>):<Typography color="text.secondary" py={3}>No products assigned to this store.</Typography>}</Box>
+    </Box>
   </StoreManagerShell>;
 };
-
 const StoreManagerPortal = ({ page }) => {
   if (page === 'products') return <StoreManagerProductsPage />;
   if (page === 'profile') return <StoreProfilePage />;

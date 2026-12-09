@@ -713,6 +713,13 @@ const CheckoutPage = () => {
       </Box>
     </Box>
 
+    {cartItems.length > 0 && <Box className="checkout-sticky-footer">
+      <Box className="checkout-sticky-footer-content">
+        <Box className="checkout-sticky-total"><span>{cartItems.length} {cartItems.length === 1 ? 'item' : 'items'} · {deliveryFeePending ? 'Known total' : 'Amount to be paid'}</span><strong>{formatCurrency(total)}</strong></Box>
+        <Button className="checkout-sticky-action" variant="contained" onClick={proceed}>Continue to Payment <span aria-hidden="true">→</span></Button>
+      </Box>
+    </Box>}
+
     <Dialog open={addressPickerOpen} onClose={() => setAddressPickerOpen(false)} fullWidth maxWidth="sm">
       <DialogTitle>Select delivery address</DialogTitle>
       <DialogContent className="checkout-address-dialog">

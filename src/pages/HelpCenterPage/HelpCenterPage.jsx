@@ -6,10 +6,31 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header/Header';
 import BottomNav from '../../components/BottomNav/BottomNav';
 import './HelpCenterPage.css';
+import { customerAuthService } from '../../services/customerAuthService';
 
 const HelpCenterPage = () => {
   const navigate = useNavigate();
   const [ticketText, setTicketText] = useState('');
+  const [ticketSubmitting, setTicketSubmitting] = useState(false);
+  const [ticketMessage, setTicketMessage] = useState('');
+  const [ticketError, setTicketError] = useState('');
+
+  const submitTicket = async () => {
+    const message = ticketText.trim();
+    if (!message || ticketSubmitting) return;
+    setTicketSubmitting(true);
+    setTicketMessage('');
+    setTicketError('');
+    try {
+      const result = await customerAuthService.submitSupportTicket(message);
+      setTicketMessage(result?.message || 'Your support request has been submitted.');
+      setTicketText('');
+    } catch (error) {
+      setTicketError(error?.message || 'Could not submit your request. Please try again.');
+    } finally {
+      setTicketSubmitting(false);
+    }
+  };
 
   const faqs = [
     {
@@ -61,7 +82,7 @@ const HelpCenterPage = () => {
             </Typography>
           </Box>
           <Box className="support-agent-img-wrap">
-            <span className="agent-emoji">ðŸŽ§ðŸ‘©â€ðŸ’¼</span>
+            <span className="agent-emoji">{String.fromCodePoint(0x1F3A7)}</span>
           </Box>
         </Box>
 
@@ -78,9 +99,12 @@ const HelpCenterPage = () => {
 
         <Box className="faq-container-card">
           <Typography className="faq-main-heading">Raise a Support Ticket</Typography>
-          <TextField fullWidth multiline minRows={2} label="Describe your issue" value={ticketText} onChange={(e) => setTicketText(e.target.value)} />
-          <Typography sx={{ mt: 1 }} color="text.secondary">Ticket submission is unavailable until support is connected to the account service.</Typography>
-        </Box>
+          <TextField fullWidth multiline minRows={2} label="Describe your issue" value={ticketText} onChange={(e) => setTicketText(e.target.value)} inputProps={{ maxLength: 4000 }} />
+          <Button sx={{ mt: 1 }} variant="contained" onClick={submitTicket} disabled={!ticketText.trim() || ticketSubmitting}>
+            {ticketSubmitting ? 'Submitting...' : 'Submit ticket'}
+          </Button>
+          {ticketMessage && <Typography sx={{ mt: 1 }} color="success.main" role="status">{ticketMessage}</Typography>}
+          {ticketError && <Typography sx={{ mt: 1 }} color="error" role="alert">{ticketError}</Typography>}        </Box>
 
         <Box className="faq-container-card">
           <Typography className="faq-main-heading">Live Chat</Typography>
