@@ -7,7 +7,6 @@ import AttachMoneyOutlinedIcon from '@mui/icons-material/AttachMoneyOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import MoreVertOutlinedIcon from '@mui/icons-material/MoreVertOutlined';
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
 import KeyboardArrowLeftOutlinedIcon from '@mui/icons-material/KeyboardArrowLeftOutlined';
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined';
@@ -38,10 +37,10 @@ export default function AdminOrdersPage({ records = [], statuses = [], stores = 
     const dateValue=timestamp(record)?new Date(timestamp(record)):null;
     const today=new Date();today.setHours(0,0,0,0);
     const start=new Date(today);
-    if(dateRange==='Today'){}else if(dateRange==='Last 7 Days')start.setDate(today.getDate()-6);else if(dateRange==='Last 30 Days')start.setDate(today.getDate()-29);else if(dateRange==='This Month')start.setDate(1);
+    if(dateRange==='Last 7 Days')start.setDate(today.getDate()-6);else if(dateRange==='Last 30 Days')start.setDate(today.getDate()-29);else if(dateRange==='This Month')start.setDate(1);
     const matchesDate=dateRange==='All Dates'||(dateValue&&dateValue>=start&&dateValue<=new Date());
     return (!search || searchable.includes(search)) && (status === 'All' || normalize(record.status) === normalize(status)) && matchesStore && matchesDate;
-  }).sort((a, b) => sort === 'oldest' ? String(timestamp(a)).localeCompare(String(timestamp(b))) : sort === 'amount' ? Number(a.totalAmount || a.total || 0) - Number(b.totalAmount || b.total || 0) : String(timestamp(b)).localeCompare(String(timestamp(a)))), [records, query, status, sort, storeFilter, dateRange]);
+  }).sort((a, b) => sort === 'oldest' ? String(timestamp(a)).localeCompare(String(timestamp(b))) : sort === 'amount' ? Number(a.totalAmount || a.total || 0) - Number(b.totalAmount || b.total || 0) : String(timestamp(b)).localeCompare(String(timestamp(a)))), [records, query, status, sort, storeFilter, dateRange, stores]);
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pages);
   const visible = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -75,7 +74,6 @@ export default function AdminOrdersPage({ records = [], statuses = [], stores = 
         <Box component="tbody">{visible.map((record) => {
           const [ink, tint] = statusTone(record.status);
           const global = isGlobal(record);
-          const isCreated = normalize(record.status) === 'CREATED';
           return <Box component="tr" key={record.id} sx={{ bgcolor: global ? '#fffbf1' : '#fff', outline: global ? '1px solid #e1b94f' : 'none', '&:hover': { bgcolor: global ? '#fff6df' : '#f7fbf9' } }}>
             
             <Box component="td" sx={{minWidth:0}}><Typography fontSize={7} fontWeight={650} noWrap title={orderName(record)}>{orderName(record)}</Typography><Typography variant="caption" color="text.secondary" display="block" sx={{fontSize:7}}>Order</Typography></Box>
@@ -89,7 +87,7 @@ export default function AdminOrdersPage({ records = [], statuses = [], stores = 
           </Box>;
         })}{!visible.length&&<Box component="tr"><Box component="td" colSpan={8} sx={{ py: 5, textAlign: 'center', color: '#68776f' }}>{loading ? 'Loading orders...' : 'No orders match these filters.'}</Box></Box>}</Box>
       </Box></Box>
-      <Menu anchorEl={actionAnchor} open={Boolean(actionAnchor)} onClose={()=>{setActionAnchor(null);setActionRecord(null);}}>{actionRecord&&<><MenuItem onClick={()=>{onView(actionRecord);setActionAnchor(null);}}>View order</MenuItem>{normalize(actionRecord.status)==='CREATED'&&<MenuItem onClick={()=>{onAccept(actionRecord);setActionAnchor(null);}}>Accept order</MenuItem>}{canAssign&&<MenuItem onClick={()=>{onAssign(actionRecord);setActionAnchor(null);}}>Assign delivery partner</MenuItem>}{onWorkflow&&['CONFIRMED','PROCESSING'].includes(normalize(actionRecord.status))&&<><MenuItem onClick={()=>{onWorkflow(actionRecord,'PACKING');setActionAnchor(null);}}>Mark packing</MenuItem><MenuItem onClick={()=>{onWorkflow(actionRecord,'READY');setActionAnchor(null);}}>Mark ready</MenuItem><MenuItem onClick={()=>{onWorkflow(actionRecord,'SHIP');setActionAnchor(null);}}>Ship order</MenuItem></>}{onWorkflow&&normalize(actionRecord.status)==='SHIPPED'&&<><MenuItem onClick={()=>{onWorkflow(actionRecord,'OUT_FOR_DELIVERY');setActionAnchor(null);}}>Out for delivery</MenuItem><MenuItem onClick={()=>{onWorkflow(actionRecord,'DELIVER');setActionAnchor(null);}}>Mark delivered</MenuItem></>}{!['CANCELLED','REJECTED','DELIVERED'].includes(normalize(actionRecord.status))&&<MenuItem sx={{color:'error.main'}} onClick={()=>{onReject(actionRecord);setActionAnchor(null);}}>Reject order</MenuItem>}</>}</Menu>
+      <Menu anchorEl={actionAnchor} open={Boolean(actionAnchor)} onClose={()=>{setActionAnchor(null);setActionRecord(null);}}>{actionRecord&&<><MenuItem onClick={()=>{onView(actionRecord);setActionAnchor(null);}}>View order</MenuItem>{normalize(actionRecord.status)==='CREATED'&&<MenuItem onClick={()=>{onAccept(actionRecord);setActionAnchor(null);}}>Accept order</MenuItem>}{canAssign&&['CONFIRMED','ASSIGNED'].includes(normalize(actionRecord.status))&&<MenuItem onClick={()=>{onAssign(actionRecord);setActionAnchor(null);}}>Assign delivery partner</MenuItem>}{onWorkflow&&['CONFIRMED','ASSIGNED','PROCESSING'].includes(normalize(actionRecord.status))&&<><MenuItem onClick={()=>{onWorkflow(actionRecord,'PACKING');setActionAnchor(null);}}>Mark packing</MenuItem><MenuItem onClick={()=>{onWorkflow(actionRecord,'READY');setActionAnchor(null);}}>Mark ready</MenuItem><MenuItem onClick={()=>{onWorkflow(actionRecord,'SHIP');setActionAnchor(null);}}>Ship order</MenuItem></>}{onWorkflow&&normalize(actionRecord.status)==='SHIPPED'&&<><MenuItem onClick={()=>{onWorkflow(actionRecord,'OUT_FOR_DELIVERY');setActionAnchor(null);}}>Out for delivery</MenuItem><MenuItem onClick={()=>{onWorkflow(actionRecord,'DELIVER');setActionAnchor(null);}}>Mark delivered</MenuItem></>}{!['CANCELLED','REJECTED','DELIVERED'].includes(normalize(actionRecord.status))&&<MenuItem sx={{color:'error.main'}} onClick={()=>{onReject(actionRecord);setActionAnchor(null);}}>Reject order</MenuItem>}</>}</Menu>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1, px: .3 }}><Typography variant="caption" color="text.secondary">Showing {filtered.length ? (safePage - 1) * pageSize + 1 : 0}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length} orders · {formatMoney(totalRevenue)} active revenue</Typography><Box sx={{ display: 'flex', alignItems: 'center' }}><IconButton size="small" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><KeyboardArrowLeftOutlinedIcon/></IconButton><Button size="small" sx={{ minWidth: 28, bgcolor: '#087451', color: '#fff' }}>{safePage}</Button><IconButton size="small" disabled={safePage >= pages} onClick={() => setPage((value) => Math.min(pages, value + 1))}><KeyboardArrowRightOutlinedIcon/></IconButton></Box></Box>
     </Box>
   </Box>;

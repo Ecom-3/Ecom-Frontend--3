@@ -4,14 +4,12 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
-import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import SwapVertOutlinedIcon from '@mui/icons-material/SwapVertOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import MoreVertOutlinedIcon from '@mui/icons-material/MoreVertOutlined';
-import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
@@ -28,7 +26,7 @@ const stockStatus = (record) => {
 
 const InventoryStat = ({ title, value, icon, tone, tint }) => <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.4, p: 1.6, minWidth: 0, border: `1px solid ${tone}25`, borderRadius: 2, background: `linear-gradient(120deg,${tint},#fff)` }}><Box sx={{ width: 42, height: 42, display: 'grid', placeItems: 'center', flexShrink: 0, borderRadius: 1.5, color: tone, bgcolor: `${tone}20` }}>{icon}</Box><Box sx={{ minWidth: 0 }}><Typography variant="caption" color="#33443b" fontWeight={650}>{title}</Typography><Typography variant="h6" fontWeight={850} sx={{ lineHeight: 1.2 }} color="#142c22">{value}</Typography></Box></Box>;
 
-export default function AdminInventoryPage({ records = [], stores = [], locations = [], categories = [], onView, onAdjust, onStock, onCreate, onExport, onImportData, stockBusy = '' }) {
+export default function AdminInventoryPage({ records = [], stores = [], locations = [], categories = [], onView, onAdjust, onStock, onExport, onImportData, stockBusy = '' }) {
   const [query, setQuery] = useState('');
   const [locationFilter, setLocationFilter] = useState('All');
   const [storeFilter, setStoreFilter] = useState('All');
@@ -63,7 +61,7 @@ export default function AdminInventoryPage({ records = [], stores = [], location
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const shown = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const lowStockCount = records.filter((record) => stockStatus(record) === 'Low stock' || stockStatus(record) === 'Out of stock').length;
+  const lowStockCount = records.filter((record) => !record.needsInventory && (stockStatus(record) === 'Low stock' || stockStatus(record) === 'Out of stock')).length;
   const resetPage = (setter) => (value) => { setter(value); setPage(1); };
   const selectSx = { minWidth: 138, '& .MuiSelect-select': { py: 1.15, pl: 1.2, fontSize: 12 } };
 
@@ -105,14 +103,14 @@ export default function AdminInventoryPage({ records = [], stores = [], location
           </Box></Box>
           <Box component="tbody">{shown.map((record) => {
             const quantity = Number(record.availableQuantity ?? record.stock ?? 0);
-            const state = stockStatus(record);
-            const color = state === 'In stock' ? '#dff5e7' : state === 'Low stock' ? '#fff0d8' : '#fee2e2';
-            const ink = state === 'In stock' ? '#087443' : state === 'Low stock' ? '#a45b00' : '#a32626';
+            const state = record.needsInventory ? 'Initial stock not set' : stockStatus(record);
+            const color = state === 'Initial stock not set' ? '#edf1f3' : state === 'In stock' ? '#dff5e7' : state === 'Low stock' ? '#fff0d8' : '#fee2e2';
+            const ink = state === 'Initial stock not set' ? '#53635b' : state === 'In stock' ? '#087443' : state === 'Low stock' ? '#a45b00' : '#a32626';
             return <Box component="tr" key={rowKey(record)} sx={{ bgcolor: '#fff', '&:hover': { bgcolor: '#f7fbf9' }, '& td': { borderBottom: '1px solid #e8eeeb' } }}>
               <Box component="td" sx={{ p: 1, minWidth: 260 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: 1.1 }}><SafeProductImage src={record.productImage} alt="" style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6, flexShrink: 0, background: '#f1f5f3' }}/><Box sx={{ minWidth: 0 }}><Typography fontWeight={750} noWrap>{record.name || 'Catalog product'}</Typography><Typography variant="caption" color="text.secondary" noWrap>SKU: {record.sku || '—'}</Typography></Box></Box></Box>
               <Box component="td" sx={{ p: 1.1, minWidth: 155 }}><Typography fontWeight={650}>{record.store || 'Unassigned'}</Typography></Box>
               <Box component="td" sx={{ p: 1.1, minWidth: 145 }}><Typography fontWeight={650}>{record.location || '—'}</Typography></Box>
-              <Box component="td" sx={{ p: 1.1, whiteSpace: 'nowrap' }}><Chip size="small" label={`Stock: ${quantity}`} sx={{ bgcolor: color, color: ink, fontWeight: 750 }}/>{state !== 'In stock' && <Typography display="block" variant="caption" sx={{ color: ink, mt: .3 }}>{state}</Typography>}</Box>
+              <Box component="td" sx={{ p: 1.1, whiteSpace: 'nowrap' }}>{record.needsInventory ? <Chip size="small" label="Not set" sx={{ bgcolor: color, color: ink, fontWeight: 750 }}/> : <Chip size="small" label={`Stock: ${quantity}`} sx={{ bgcolor: color, color: ink, fontWeight: 750 }}/ >}{state !== 'In stock' && <Typography display="block" variant="caption" sx={{ color: ink, mt: .3 }}>{state}</Typography>}</Box>
               <Box component="td" sx={{ p: .7, textAlign: 'right', whiteSpace: 'nowrap' }}><Tooltip title="View inventory details"><IconButton size="small" disabled={!record.id} onClick={() => onView(record)} sx={{color:'#075f43',bgcolor:'#f2f8f5',mr:.4}}><VisibilityOutlinedIcon fontSize="small"/></IconButton></Tooltip><Tooltip title="Stock +10"><IconButton size="small" onClick={() => onStock(record, 'increase', 10, 'Manual stock in')} disabled={!record.id || stockBusy === `${record.id}:increase:10`} sx={{color:'#075f43',bgcolor:'#f2f8f5',mr:.4}}><AddBoxOutlinedIcon fontSize="small"/></IconButton></Tooltip><Tooltip title={record.id ? "Adjust inventory" : "Set initial stock"}><IconButton size="small" onClick={() => onAdjust(record)} sx={{color:'#075f43',bgcolor:'#f2f8f5',mr:.4}}><TuneOutlinedIcon fontSize="small"/></IconButton></Tooltip><Tooltip title="More actions"><IconButton size="small" disabled={!record.id} onClick={(event)=>{setMoreAnchor(event.currentTarget);setMoreRecord(record);}} sx={{color:'#52645b'}}><MoreVertOutlinedIcon fontSize="small"/></IconButton></Tooltip></Box>
             </Box>;
           })}{!shown.length && <Box component="tr"><Box component="td" colSpan={5} sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>No inventory records match these filters.</Box></Box>}</Box>

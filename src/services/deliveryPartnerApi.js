@@ -4,6 +4,9 @@ const base = serviceBaseUrl('orgAccess', import.meta.env);
 export const getDeliveryPartners = () => apiRequest(base, '/api/delivery-partners');
 export const createDeliveryPartner = (partner) => apiRequest(base, '/api/delivery-partners', { method: 'POST', body: JSON.stringify(partner) });
 export const setDeliveryPartnerActive = (id, active) => apiRequest(base, `/api/delivery-partners/${encodeURIComponent(id)}/status`, { method: 'PUT', body: JSON.stringify({ active }) });
+export const updateDeliveryPartner = (id, partner) => apiRequest(base, `/api/delivery-partners/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(partner) });
+export const resetDeliveryPartnerPassword = (id, newPassword) => apiRequest(base, `/api/delivery-partners/${encodeURIComponent(id)}/password-reset`, { method: 'POST', body: JSON.stringify({ newPassword }) });
+export const removeDeliveryPartner = (id) => apiRequest(base, `/api/delivery-partners/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export const getMyDeliveryProfile = () => apiRequest(base, '/api/users/me');
 export const updateMyDeliveryProfile = (profile) => apiRequest(base, '/api/users/me', { method:'PUT', body:JSON.stringify(profile) });

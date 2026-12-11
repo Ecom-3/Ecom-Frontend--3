@@ -10,7 +10,7 @@ import { AppContext } from '../../context/AppContext';
 import './CategoryNav.css';
 
 const CategoryNav = () => {
-  const { selectedCategory, setSelectedCategory, catalogCategories, t } = useContext(AppContext);
+  const { selectedCategory, setSelectedCategory, setHomeSearchQuery, catalogCategories, t } = useContext(AppContext);
   const categoryNavRef = useRef(null);
 
   const handleCategoryWheel = (event) => {
@@ -52,10 +52,11 @@ const CategoryNav = () => {
             tabIndex={0}
             title={cat.name}
             aria-label={`Show ${cat.name} products`}
-            onClick={() => setSelectedCategory(cat.name)}
+            onClick={() => { setHomeSearchQuery(''); setSelectedCategory(cat.name); }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
+                setHomeSearchQuery('');
                 setSelectedCategory(cat.name);
               }
             }}

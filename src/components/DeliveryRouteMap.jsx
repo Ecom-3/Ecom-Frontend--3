@@ -14,8 +14,8 @@ export default function DeliveryRouteMap({ origin, destination, height = 460, cl
   const node = useRef(null);
   const map = useRef(null);
   const layers = useRef(null);
-  const from = useMemo(() => mapPoint(origin), [origin?.lat, origin?.lng, origin?.latitude, origin?.longitude]);
-  const to = useMemo(() => mapPoint(destination), [destination?.lat, destination?.lng, destination?.latitude, destination?.longitude]);
+  const from = useMemo(() => mapPoint({ lat: origin?.lat ?? origin?.latitude, lng: origin?.lng ?? origin?.longitude }), [origin?.lat, origin?.lng, origin?.latitude, origin?.longitude]);
+  const to = useMemo(() => mapPoint({ lat: destination?.lat ?? destination?.latitude, lng: destination?.lng ?? destination?.longitude }), [destination?.lat, destination?.lng, destination?.latitude, destination?.longitude]);
   const routeKey = `${roundedPoint(from)}>${roundedPoint(to)}`;
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function DeliveryRouteMap({ origin, destination, height = 460, cl
     else currentMap.setView([20.5937, 78.9629], 5);
     window.setTimeout(() => currentMap.invalidateSize(), 0);
     return undefined;
-  }, [routeKey]);
+  }, [routeKey, from, to]);
 
   useEffect(() => {
     if (!from || !to || !layers.current) { onRouteMetrics?.(null); return undefined; }
@@ -91,7 +91,7 @@ export default function DeliveryRouteMap({ origin, destination, height = 460, cl
     };
     drawRoadRoute();
     return () => controller.abort();
-  }, [routeKey, onRouteMetrics]);
+  }, [routeKey, from, to, onRouteMetrics]);
 
   return <div className={`delivery-route-map ${className}`} style={{ height }} ref={node} aria-label="Map showing delivery partner and customer route" role="application" />;
 }

@@ -2,8 +2,8 @@ import DeliveryPartners from './DeliveryPartners';
 import { useManagerOrders } from '../../hooks/useManagerOrders';
 import { storeManagerNavItems as navItems } from '../../config/storeManagerNavigation';
 import { useContext, useEffect, useState } from 'react';
-import { Alert, Autocomplete, Avatar, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Select, TextField, Typography } from '@mui/material';
-import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Alert, Autocomplete, Avatar, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, MenuItem, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
+import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import MenuIcon from '@mui/icons-material/Menu';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
@@ -17,9 +17,15 @@ import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import MyLocationOutlinedIcon from '@mui/icons-material/MyLocationOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import PowerSettingsNewOutlinedIcon from '@mui/icons-material/PowerSettingsNewOutlined';
+import ChevronLeftOutlinedIcon from '@mui/icons-material/ChevronLeftOutlined';
+import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
-import { clearDeliveryQuoteCache, createImage, createStoreDeliveryZone, createStoreManagerProduct, createVariant, deleteImage, deleteStoreDeliveryZone, deleteStoreManagerProduct, deleteVariant, getCategories, getProduct, getStore, getStoreDeliveryZones, getStoreManagerProducts, getStoreProducts, getStores, setStoreManagerProductAvailability, updateStoreProduct, updateImage, updateStore, updateStoreDeliveryZone, updateStoreManagerProduct, updateVariant } from '../../services/catalogApi';
+import { clearDeliveryQuoteCache, createImage, createStoreDeliveryZone, createStoreManagerProduct, createVariant, deleteImage, deleteStoreDeliveryZone, deleteStoreManagerProduct, deleteStoreProduct, deleteVariant, getCategories, getProduct, getStore, getStoreDeliveryZones, getStoreManagerProducts, getStoreProducts, getStores, setStoreManagerProductAvailability, updateStoreProduct, updateImage, updateStore, updateStoreDeliveryZone, updateStoreManagerProduct, updateVariant } from '../../services/catalogApi';
+import { getAllInventories } from '../../services/inventoryApi.js';
 import { adaptProduct, adaptStoreProduct } from '../../services/catalogAdapter.js';
 import { collectionStore, staffProfileStore } from '../../services/localDataService';
 import { validateStaffPasswordChange } from '../../utils/staffPasswordValidation.js';
@@ -41,6 +47,7 @@ const zoneLabel = (zone) => `${Number(zone.minRadiusKm || 0).toFixed(Number(zone
 const etaLabel = (zone, method) => method?.estimatedTime || [zone.estimatedDeliveryMin, zone.estimatedDeliveryMax].filter(Boolean).join('-') + (zone.estimatedDeliveryMin || zone.estimatedDeliveryMax ? ' min' : '');
 const TILE_SIZE = 256;
 const EARTH_CIRCUMFERENCE_METERS = 40075016.686;
+const STORE_PRODUCT_PAGE_SIZE = 6;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const lonToTileX = (lon, zoom) => ((lon + 180) / 360) * 2 ** zoom;
 const latToTileY = (lat, zoom) => {
@@ -222,12 +229,17 @@ const StoreManagerProductsPage = () => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [inventoryByProduct, setInventoryByProduct] = useState(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
+  const [tablePage, setTablePage] = useState(1);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [mappingEditor, setMappingEditor] = useState(null);
+  const [mappingPrice, setMappingPrice] = useState('');
+  const [availabilityBusyId, setAvailabilityBusyId] = useState('');
   const [form, setForm] = useState(blankManagerProduct());
   const [errors, setErrors] = useState({});
   const [deleting, setDeleting] = useState(null);
@@ -260,6 +272,17 @@ const StoreManagerProductsPage = () => {
       })
       .catch((reason) => current && setError(reason?.message || 'Products could not be loaded for this store.'))
       .finally(() => current && setLoading(false));
+    getAllInventories({ storeId:store.id, size:200 })
+      .then((rows) => {
+        if (!current) return;
+        const totals = {};
+        rows.forEach((row) => {
+          const id = String(row.productId || '');
+          if (id) totals[id] = (totals[id] || 0) + Number(row.availableQuantity || 0);
+        });
+        setInventoryByProduct({ storeId: store.id, totals });
+      })
+      .catch(() => current && setInventoryByProduct({ storeId: store.id, totals: null }));
     return () => { current = false; };
   }, [store?.id]);
 
@@ -278,6 +301,39 @@ const StoreManagerProductsPage = () => {
       images:product.images?.map((image) => ({ ...image })) || [],
       available:product.locationAvailable !== false });
     setDialog(true);
+  };
+
+  const editProduct = (product) => {
+    if (product.managerOwned) {
+      openEdit(product);
+      return;
+    }
+    setMappingEditor(product);
+    setMappingPrice(product.priceOverride == null ? '' : String(product.priceOverride));
+  };
+
+  const saveStoreListing = async () => {
+    if (!mappingEditor?.storeProductId) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await updateStoreProduct(mappingEditor.storeProductId, {
+        storeId:store.id,
+        storeName:store.name,
+        productId:mappingEditor.id,
+        available:mappingEditor.locationAvailable !== false,
+        priceOverride:mappingPrice.trim() === '' ? null : Number(mappingPrice),
+      });
+      setMappingEditor(null);
+      setNotice('Store product updated.');
+      try { await reloadProducts(); }
+      catch { setError('Product was updated, but the list could not be refreshed. Reload the page to see the latest data.'); }
+    } catch (reason) {
+      setError(reason?.message || 'Store product could not be updated.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const saveProduct = async () => {
@@ -341,8 +397,10 @@ const StoreManagerProductsPage = () => {
     setSaving(true);
     setError('');
     try {
-      await deleteStoreManagerProduct(deleting.id);
-      setNotice('Product deleted from your assigned store.');
+      if (deleting.managerOwned) await deleteStoreManagerProduct(deleting.id);
+      else if (deleting.storeProductId) await deleteStoreProduct(deleting.storeProductId);
+      else throw new Error('This store product assignment could not be found. Refresh the page and try again.');
+      setNotice(deleting.managerOwned ? 'Product deleted from your assigned store.' : 'Product removed from your store.');
       setDeleting(null);
       try { await reloadProducts(); }
       catch { setError('Product was deleted, but the list could not be refreshed. Reload the page to see the latest data.'); }
@@ -354,18 +412,30 @@ const StoreManagerProductsPage = () => {
   };
 
   const toggleAvailability = async (product) => {
+    const productId = String(product.id);
+    const previousAvailable = product.locationAvailable !== false;
+    const nextAvailable = product.locationAvailable === false;
+    setAvailabilityBusyId(productId);
     setError('');
+    setNotice('');
+    setProducts((current) => current.map((item) => String(item.id) === productId ? { ...item, locationAvailable:nextAvailable, available:nextAvailable } : item));
     try {
-      if (product.managerOwned) await setStoreManagerProductAvailability(product.id, product.locationAvailable === false);
-      else await updateStoreProduct(product.storeProductId, { storeId:store.id, storeName:store.name, productId:product.id, available:product.locationAvailable === false, priceOverride:product.priceOverride ?? null });
-      try { await reloadProducts(); }
-      catch { setError('Availability was saved, but the list could not be refreshed. Reload the page to see the latest data.'); }
+      if (product.managerOwned) await setStoreManagerProductAvailability(product.id, nextAvailable);
+      else if (product.storeProductId) await updateStoreProduct(product.storeProductId, { storeId:store.id, storeName:store.name, productId:product.id, available:nextAvailable, priceOverride:product.priceOverride ?? null });
+      else throw new Error('This store product assignment could not be found. Refresh the page and try again.');
+      setNotice(nextAvailable ? 'Product is now available in your store.' : 'Product is now unavailable in your store.');
     } catch (reason) {
+      setProducts((current) => current.map((item) => String(item.id) === productId ? { ...item, locationAvailable:previousAvailable, available:previousAvailable } : item));
       setError(reason?.message || 'Product availability could not be changed.');
+    } finally {
+      setAvailabilityBusyId('');
     }
   };
 
   const visibleProducts = products.filter((product) => `${product.name} ${product.sku} ${product.brand || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const productPageCount = Math.max(1, Math.ceil(visibleProducts.length / STORE_PRODUCT_PAGE_SIZE));
+  const currentTablePage = Math.min(tablePage, productPageCount);
+  const pageProducts = visibleProducts.slice((currentTablePage - 1) * STORE_PRODUCT_PAGE_SIZE, currentTablePage * STORE_PRODUCT_PAGE_SIZE);
   const setField = (key, value) => setForm((current) => ({ ...current, [key]:value }));
   const updateAsset = (field, index, key, value) => setForm((current) => ({ ...current, [field]:current[field].map((item, itemIndex) => itemIndex === index ? { ...item, [key]:field === 'images' && key === 'url' ? normalizeImageUrl(value) : value } : item) }));
 
@@ -377,21 +447,50 @@ const StoreManagerProductsPage = () => {
     {storeError && <Alert severity="warning" sx={{ mb:2 }}>{storeError}</Alert>}
     {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
     {notice && <Alert severity="success" sx={{ mb:2 }}>{notice}</Alert>}
-    <Box sx={{ display:'flex', gap:1.5, mb:2, alignItems:'center' }}>
-      <TextField label="Search your products" value={query} onChange={(event) => setQuery(event.target.value)} size="small" sx={{ minWidth:280 }}/>
+    <Box sx={{ display:'flex', gap:1.5, mb:2, alignItems:'center', flexWrap:'wrap' }}>
+      <TextField label="Search your products" value={query} onChange={(event) => { setQuery(event.target.value); setTablePage(1); }} size="small" sx={{ width:{ xs:'100%', sm:320 } }}/>
       <Typography color="text.secondary">{visibleProducts.length} products</Typography>
     </Box>
     {loading ? <Box sx={{ display:'flex', justifyContent:'center', p:5 }}><CircularProgress/></Box>
-      : visibleProducts.length ? <Box sx={{ display:'grid', gap:1.5 }}>
-        {visibleProducts.map((product) => <Box key={product.id} sx={{ display:'flex', alignItems:'center', gap:2, p:2, border:'1px solid #d8e4df', borderRadius:2, bgcolor:'#fff', flexWrap:'wrap' }}>
-          {product.images?.[0]?.url && <img src={normalizeImageUrl(product.images[0].url)} alt="" style={{ width:56, height:56, objectFit:'cover', borderRadius:8 }}/>}
-          <Box sx={{ flex:1, minWidth:180 }}><Typography fontWeight={800}>{product.name}</Typography><Typography variant="body2" color="text.secondary">{product.sku} · {product.categoryName || 'Uncategorized'}{product.brand ? ` · ${product.brand}` : ''}</Typography></Box>
-          <Chip size="small" label={product.locationAvailable === false ? 'UNAVAILABLE' : product.status}/>
-          <Button size="small" variant={product.locationAvailable === false ? 'outlined' : 'contained'} onClick={() => toggleAvailability(product)}>{product.locationAvailable === false ? 'Unavailable' : 'Available'}</Button>
-          {product.managerOwned && <><Button size="small" onClick={() => openEdit(product)}>Edit</Button><Button size="small" color="error" onClick={() => setDeleting(product)}>Delete</Button></>}
-        </Box>)}
+      : visibleProducts.length ? <Box sx={{ border:'1px solid #dbe7e2', borderRadius:2, overflow:'hidden', bgcolor:'#fff' }}>
+        <TableContainer sx={{ overflowX:'auto' }}>
+          <Table size="small" sx={{ minWidth:960, '& th':{ bgcolor:'#086246', color:'#fff', fontWeight:800, whiteSpace:'nowrap', py:1.1 }, '& td':{ borderColor:'#e7efeb', py:1.05 } }}>
+            <TableHead><TableRow><TableCell>Product</TableCell><TableCell>SKU</TableCell><TableCell>Category</TableCell><TableCell>Price</TableCell><TableCell>Stock (Total)</TableCell><TableCell>Status</TableCell><TableCell align="center">Actions</TableCell></TableRow></TableHead>
+            <TableBody>{pageProducts.map((product) => {
+              const firstImage = product.images?.[0];
+              const imageUrl = typeof firstImage === 'string' ? firstImage : firstImage?.url || product.image || product.primaryImage || '';
+              const variants = product.variants || [];
+              const activeVariants = variants.filter((variant) => variant.active !== false);
+              const firstActiveVariant = activeVariants[0] || variants[0];
+              const pricedVariant = activeVariants.find((variant) => Number(variant.price ?? variant.sellingPrice ?? variant.mrp) > 0);
+              const variantPrice = pricedVariant?.price ?? firstActiveVariant?.price ?? firstActiveVariant?.sellingPrice ?? firstActiveVariant?.mrp;
+              const price = product.priceOverride != null ? product.priceOverride : Number(variantPrice) > 0 ? variantPrice : Number(product.price ?? product.offerPrice) > 0 ? product.price ?? product.offerPrice : variantPrice ?? product.price ?? product.offerPrice;
+              const storeInventory = inventoryByProduct?.storeId === store?.id ? inventoryByProduct.totals : null;
+              const stock = storeInventory === null ? null : storeInventory?.[String(product.id)] || 0;
+              const active = String(product.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+              const available = product.locationAvailable !== false;
+              const displayedStatus = available ? (active ? 'ACTIVE' : String(product.status || 'DRAFT').toUpperCase()) : 'UNAVAILABLE';
+              return <TableRow key={product.id} hover>
+                <TableCell sx={{ minWidth:250 }}><Box sx={{ display:'flex', alignItems:'center', gap:1.1 }}><SafeProductImage src={normalizeImageUrl(imageUrl)} fallback={logo} alt={product.name || 'Product'} style={{ width:42, height:42, borderRadius:7, objectFit:'cover', flex:'none' }}/><Box sx={{ minWidth:0 }}><Typography fontSize={13} fontWeight={750} noWrap>{product.name}</Typography><Typography variant="caption" color="text.secondary" noWrap>{product.brand || product.description || ' '}</Typography></Box></Box></TableCell>
+                <TableCell><Chip size="small" label={product.sku || '—'} sx={{ maxWidth:145, bgcolor:'#f1f4f6', fontSize:11, fontWeight:700 }}/></TableCell>
+                <TableCell><Chip size="small" label={product.categoryName || product.category?.name || product.category || 'Uncategorized'} sx={{ maxWidth:170, bgcolor:'#f0eafe', color:'#6650a4', fontSize:10, fontWeight:700 }}/></TableCell>
+                <TableCell sx={{ whiteSpace:'nowrap', fontWeight:800 }}>{price == null || price === '' ? '—' : money(price)}</TableCell>
+                <TableCell><Chip size="small" label={stock === null ? 'Stock: —' : 'Stock: ' + stock} sx={{ bgcolor:stock === null ? '#f1f4f6' : stock > 0 ? '#e2f6eb' : '#ffeaec', color:stock === null ? '#64748b' : stock > 0 ? '#087443' : '#bd2832', fontSize:10, fontWeight:800 }}/></TableCell>
+                <TableCell><Chip size="small" label={displayedStatus} sx={{ height:23, bgcolor:available && active ? '#e0f5e7' : '#fff2d8', color:available && active ? '#087443' : '#9a6500', fontSize:10, fontWeight:800 }}/></TableCell>
+                <TableCell align="center" sx={{ whiteSpace:'nowrap' }}>
+                  <Tooltip title="Edit product"><IconButton size="small" aria-label={'Edit ' + product.name} onClick={() => editProduct(product)}><EditOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>
+                  <Tooltip title={available ? 'Set unavailable' : 'Set available'}><span><IconButton size="small" aria-label={(available ? 'Set unavailable' : 'Set available') + ': ' + product.name} disabled={availabilityBusyId === String(product.id)} onClick={() => toggleAvailability(product)} sx={{ color:available ? '#07864c' : '#87918d' }}><PowerSettingsNewOutlinedIcon sx={{ fontSize:17 }}/></IconButton></span></Tooltip>
+                  <Tooltip title={product.managerOwned ? 'Delete product' : 'Remove from this store'}><IconButton size="small" aria-label={'Delete ' + product.name} color="error" onClick={() => setDeleting(product)}><DeleteOutlineOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>
+                </TableCell>
+              </TableRow>;
+            })}</TableBody>
+          </Table>
+        </TableContainer>
+        <Box sx={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:1, p:1.2, flexWrap:'wrap' }}>
+          <Typography variant="caption" color="text.secondary">Showing {visibleProducts.length ? (currentTablePage - 1) * STORE_PRODUCT_PAGE_SIZE + 1 : 0}–{Math.min(currentTablePage * STORE_PRODUCT_PAGE_SIZE, visibleProducts.length)} of {visibleProducts.length} products</Typography>
+          <Box sx={{ display:'flex', alignItems:'center', gap:.5 }}><IconButton size="small" aria-label="Previous products" disabled={currentTablePage === 1} onClick={() => setTablePage((page) => Math.max(1, page - 1))}><ChevronLeftOutlinedIcon/></IconButton><Chip size="small" label={currentTablePage} sx={{ borderRadius:1, bgcolor:'#078455', color:'#fff', fontWeight:800 }}/><IconButton size="small" aria-label="Next products" disabled={currentTablePage >= productPageCount} onClick={() => setTablePage((page) => Math.min(productPageCount, page + 1))}><ChevronRightOutlinedIcon/></IconButton></Box>
+        </Box>
       </Box> : <Typography color="text.secondary" sx={{ p:3 }}>{query ? 'No matching products.' : 'No products yet. Select Create Product to add one to this store.'}</Typography>}
-
     <Dialog open={dialog} onClose={() => !saving && setDialog(false)} fullWidth maxWidth="md">
       <DialogTitle>{editing ? 'Edit Store Product' : 'Create Store Product'}</DialogTitle>
       <DialogContent sx={{ display:'grid', gridTemplateColumns:{ xs:'1fr', sm:'1fr 1fr' }, gap:2, pt:'12px !important' }}>
@@ -441,9 +540,17 @@ const StoreManagerProductsPage = () => {
       </DialogContent>
       <DialogActions><Button onClick={() => setDialog(false)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={saveProduct} disabled={saving || !categories.length}>{saving ? 'Saving…' : 'Save Product'}</Button></DialogActions>
     </Dialog>
+    <Dialog open={Boolean(mappingEditor)} onClose={() => !saving && setMappingEditor(null)} fullWidth maxWidth="xs">
+      <DialogTitle>Edit Store Listing</DialogTitle>
+      <DialogContent sx={{ display:'grid', gap:1.5, pt:'12px !important' }}>
+        <Typography>{mappingEditor?.name} · {store?.name || 'your store'}</Typography>
+        <TextField label="Price override" type="number" value={mappingPrice} onChange={(event) => setMappingPrice(event.target.value)} slotProps={{ htmlInput:{ min:0, step:'0.01' } }} helperText="Leave blank to use the product's variant price."/>
+      </DialogContent>
+      <DialogActions><Button onClick={() => setMappingEditor(null)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={saveStoreListing} disabled={saving || (mappingPrice !== '' && (!Number.isFinite(Number(mappingPrice)) || Number(mappingPrice) < 0))}>{saving ? 'Saving…' : 'Save listing'}</Button></DialogActions>
+    </Dialog>
     <Dialog open={Boolean(deleting)} onClose={() => !saving && setDeleting(null)}>
       <DialogTitle>Delete store product?</DialogTitle>
-      <DialogContent><Typography>This permanently removes “{deleting?.name}” from your store catalog, including its product variants and images. This does not remove products belonging to other stores.</Typography></DialogContent>
+      <DialogContent><Typography>{deleting?.managerOwned ? `This permanently removes “${deleting?.name}” from your store catalog, including its product variants and images. This does not remove products belonging to other stores.` : `This removes “${deleting?.name}” from your store only. The catalog product remains available to other stores.`}</Typography></DialogContent>
       <DialogActions><Button onClick={() => setDeleting(null)} disabled={saving}>Cancel</Button><Button color="error" variant="contained" onClick={removeProduct} disabled={saving}>{saving ? 'Deleting…' : 'Delete Product'}</Button></DialogActions>
     </Dialog>
   </StoreManagerShell>;
@@ -716,17 +823,19 @@ const StoreManagerDashboard = () => {
   const { store } = useAssignedStore(user);
   const { orders: visibleOrders, error: ordersError, loading: ordersLoading } = useManagerOrders(store?.id, user?.id);
   const [range, setRange] = useState('30');
-  const [products, setProducts] = useState([]);
+  const [productResult, setProductResult] = useState({ storeId: null, items: [] });
   useEffect(() => {
     let active = true;
-    if (!store?.id) { setProducts([]); return () => { active = false; }; }
-    fetchStoreProducts(store.id).then((items) => { if (active) setProducts(items); }).catch(() => { if (active) setProducts([]); });
+    if (!store?.id) return () => { active = false; };
+    fetchStoreProducts(store.id).then((items) => { if (active) setProductResult({ storeId: store.id, items }); }).catch(() => { if (active) setProductResult({ storeId: store.id, items: [] }); });
     return () => { active = false; };
   }, [store?.id]);
+  const products = productResult.storeId === store?.id ? productResult.items : [];
+  const [referenceTime] = useState(() => Date.now());
   const rangeOrders = visibleOrders.filter((order) => {
     if (range === 'all') return true;
     const date = new Date(order.createdAt || order.createdDate || order.orderDate || order.date || '');
-    return Number.isNaN(date.getTime()) || date >= new Date(Date.now() - Number(range) * 86400000);
+    return Number.isNaN(date.getTime()) || date >= new Date(referenceTime - Number(range) * 86400000);
   });
   const status = (order) => String(order.status || 'CREATED').replaceAll('_', ' ').toUpperCase();
   const cancelledOrders = rangeOrders.filter((order) => ['CANCELLED', 'REJECTED'].includes(status(order)));
@@ -762,8 +871,8 @@ const StoreManagerDashboard = () => {
       {metric('Customers', customers, '#159c55', <PeopleAltOutlinedIcon/>)}{metric('Products', products.length, '#159c75', <Inventory2OutlinedIcon/>)}{metric('Store Status', store?.status || 'Active', '#1279de', <StorefrontOutlinedIcon/>)}{metric('Revenue', money(revenue), '#139957', <AssessmentOutlinedIcon/>)}
     </Box>
     <Box sx={{ display:'grid', gridTemplateColumns:'1.7fr 1fr 1fr', gap:1.2, mt:1.2, '@media(max-width:1100px)':{gridTemplateColumns:'1fr 1fr'}, '@media(max-width:700px)':{gridTemplateColumns:'1fr'} }}>
-      <Box sx={{...panelSx,minHeight:245}}><Box sx={{display:'flex',justifyContent:'space-between',mb:1}}><Typography fontWeight={750}>Revenue Overview</Typography><Box sx={{textAlign:'right'}}><Typography variant="caption">Total Revenue</Typography><Typography fontWeight={850}>{money(revenue)}</Typography></Box></Box>{ordersLoading?<Typography color="text.secondary" py={5}>Loading sales data...</Typography>:salesTrend.length?<ResponsiveContainer width="100%" height={175}><AreaChart data={salesTrend}><defs><linearGradient id="storeManagerRevenue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#19a45a" stopOpacity={0.27}/><stop offset="100%" stopColor="#19a45a" stopOpacity={0.02}/></linearGradient></defs><CartesianGrid stroke="#eaf0ed" vertical={false}/><XAxis dataKey="day" tick={{fontSize:9}} axisLine={false} tickLine={false}/><YAxis width={42} tick={{fontSize:9}} axisLine={false} tickLine={false}/><Tooltip formatter={(value)=>money(value)}/><Area type="monotone" dataKey="sales" stroke="#12994f" strokeWidth={2.5} fill="url(#storeManagerRevenue)" dot={{r:2}}/></AreaChart></ResponsiveContainer>:<Typography color="text.secondary" py={5}>No dated sales for this period.</Typography>}</Box>
-      <Box sx={{...panelSx,minHeight:245}}><Typography fontWeight={750} mb={1}>Order Status</Typography>{ordersLoading?<Typography color="text.secondary" py={5}>Loading order data...</Typography>:<Box sx={{display:'grid',gridTemplateColumns:'1fr 1fr',alignItems:'center',gap:.5}}><Box sx={{position:'relative',height:170}}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={statusItems} dataKey="value" nameKey="label" innerRadius="60%" outerRadius="86%" paddingAngle={2} stroke="none">{statusItems.map((item,index)=><Cell key={item.label} fill={statusColors[index]}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer><Box sx={{position:'absolute',inset:0,display:'grid',alignContent:'center',justifyContent:'center',pointerEvents:'none',textAlign:'center'}}><Typography fontWeight={850}>{rangeOrders.length}</Typography><Typography variant="caption">Total Orders</Typography></Box></Box><Box sx={{display:'grid',gap:.5}}>{statusItems.map((item,index)=><Box key={item.label} sx={{display:'flex',alignItems:'center',gap:.6}}><Box sx={{width:7,height:7,borderRadius:'50%',bgcolor:statusColors[index]}}/><Typography variant="caption" sx={{flex:1,fontSize:9}}>{item.label}</Typography><Typography variant="caption" fontWeight={700}>{item.value}</Typography></Box>)}</Box></Box>}</Box>
+      <Box sx={{...panelSx,minHeight:245}}><Box sx={{display:'flex',justifyContent:'space-between',mb:1}}><Typography fontWeight={750}>Revenue Overview</Typography><Box sx={{textAlign:'right'}}><Typography variant="caption">Total Revenue</Typography><Typography fontWeight={850}>{money(revenue)}</Typography></Box></Box>{ordersLoading?<Typography color="text.secondary" py={5}>Loading sales data...</Typography>:salesTrend.length?<ResponsiveContainer width="100%" height={175}><AreaChart data={salesTrend}><defs><linearGradient id="storeManagerRevenue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#19a45a" stopOpacity={0.27}/><stop offset="100%" stopColor="#19a45a" stopOpacity={0.02}/></linearGradient></defs><CartesianGrid stroke="#eaf0ed" vertical={false}/><XAxis dataKey="day" tick={{fontSize:9}} axisLine={false} tickLine={false}/><YAxis width={42} tick={{fontSize:9}} axisLine={false} tickLine={false}/><RechartsTooltip formatter={(value)=>money(value)}/><Area type="monotone" dataKey="sales" stroke="#12994f" strokeWidth={2.5} fill="url(#storeManagerRevenue)" dot={{r:2}}/></AreaChart></ResponsiveContainer>:<Typography color="text.secondary" py={5}>No dated sales for this period.</Typography>}</Box>
+      <Box sx={{...panelSx,minHeight:245}}><Typography fontWeight={750} mb={1}>Order Status</Typography>{ordersLoading?<Typography color="text.secondary" py={5}>Loading order data...</Typography>:<Box sx={{display:'grid',gridTemplateColumns:'1fr 1fr',alignItems:'center',gap:.5}}><Box sx={{position:'relative',height:170}}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={statusItems} dataKey="value" nameKey="label" innerRadius="60%" outerRadius="86%" paddingAngle={2} stroke="none">{statusItems.map((item,index)=><Cell key={item.label} fill={statusColors[index]}/>)}</Pie><RechartsTooltip/></PieChart></ResponsiveContainer><Box sx={{position:'absolute',inset:0,display:'grid',alignContent:'center',justifyContent:'center',pointerEvents:'none',textAlign:'center'}}><Typography fontWeight={850}>{rangeOrders.length}</Typography><Typography variant="caption">Total Orders</Typography></Box></Box><Box sx={{display:'grid',gap:.5}}>{statusItems.map((item,index)=><Box key={item.label} sx={{display:'flex',alignItems:'center',gap:.6}}><Box sx={{width:7,height:7,borderRadius:'50%',bgcolor:statusColors[index]}}/><Typography variant="caption" sx={{flex:1,fontSize:9}}>{item.label}</Typography><Typography variant="caption" fontWeight={700}>{item.value}</Typography></Box>)}</Box></Box>}</Box>
       <Box sx={{...panelSx,minHeight:245}}><Typography fontWeight={750} mb={1}>Store Overview</Typography><Box sx={{display:'grid',gap:1.3,py:.8}}><Box><Typography variant="caption" color="text.secondary">Store</Typography><Typography fontWeight={750}>{store?.name || user?.store || 'Assigned store'}</Typography></Box><Box><Typography variant="caption" color="text.secondary">Location</Typography><Typography fontWeight={650}>{store?.location || store?.city || 'Not set'}</Typography></Box><Box><Typography variant="caption" color="text.secondary">Status</Typography><Chip size="small" label={store?.status || 'Active'} color={(store?.status || 'Active') === 'Active' ? 'success' : 'default'}/></Box><Button variant="contained" onClick={() => window.location.assign('/store-manager/delivery-radius')}>Manage Delivery Radius</Button></Box></Box>
     </Box>
     <Box sx={{display:'grid',gridTemplateColumns:'1.3fr 1fr',gap:1.2,mt:1.2,'@media(max-width:900px)':{gridTemplateColumns:'1fr'}}}>

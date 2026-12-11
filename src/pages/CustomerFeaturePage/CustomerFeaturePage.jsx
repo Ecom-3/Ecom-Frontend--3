@@ -3,7 +3,7 @@ import { Alert, Box, Button, Chip, MenuItem, Rating, Select, Typography } from '
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { getCustomerOrderHistory, isOrderServiceUnavailable, normalizeOrder, ORDER_STATUSES } from '../../services/orderApi';
-import { clearCustomerNotifications, getAllCustomerNotifications, markNotificationRead, normalizeNotification } from '../../services/notificationApi';
+import { clearCustomerNotifications, getAllCustomerNotifications, markAllCustomerNotificationsRead, markNotificationRead, normalizeNotification } from '../../services/notificationApi';
 import FulfillmentTrackingPanel from '../../components/FulfillmentTrackingPanel/FulfillmentTrackingPanel';
 import { useFulfillmentTracking } from '../../hooks/useFulfillmentTracking';
 import { getMyReviews } from '../../services/reviewApi';
@@ -49,11 +49,22 @@ const CustomerFeaturePage = ({ type }) => {
   useEffect(() => {
     if (type !== 'notifications' || !user?.id) return undefined;
     let active = true;
-    getAllCustomerNotifications(user.id)
-      .then((rows) => {
-        if (active) setNotifications(rows.map(normalizeNotification));
-      })
-      .catch((error) => { if (active) setNotificationsError(error.message || 'Notifications could not be loaded.'); });
+    const loadAndReadNotifications=async()=>{
+      const rows=(await getAllCustomerNotifications(user.id)).map(normalizeNotification);
+      if(!active)return;
+      setNotifications(rows);
+      if(!rows.some((item)=>!item.read))return;
+      try {
+        await markAllCustomerNotificationsRead(user.id);
+        if(!active)return;
+        const readAt=new Date().toISOString();
+        setNotifications((current)=>current.map((item)=>item.read?item:{...item,read:true,readAt}));
+        window.dispatchEvent(new Event('customer-notifications-read'));
+      } catch(error) {
+        if(active)setNotificationsError(error.message||'Notifications could not be marked as read.');
+      }
+    };
+    loadAndReadNotifications().catch((error) => { if (active) setNotificationsError(error.message || 'Notifications could not be loaded.'); });
     return () => { active = false; };
   }, [type, user?.id]);
   const markRead = async (notification) => {

@@ -102,9 +102,12 @@ export const adaptStoreProduct = (storeProduct) => {
     storeId,
     storeName,
     productId: storeProduct?.productId || storeProduct?.product?.id || null,
+    productName: storeProduct?.productName || adaptedProduct?.name || '',
     product: adaptedProduct ? { ...adaptedProduct, storeId, store: storeName, storeName } : null,
     available: storeProduct?.available ?? true,
-    priceOverride: pickPrice(storeProduct?.priceOverride ?? storeProduct?.overridePrice),
+    priceOverride: storeProduct?.priceOverride == null && storeProduct?.overridePrice == null
+      ? null
+      : pickPrice(storeProduct?.priceOverride ?? storeProduct?.overridePrice),
     status: storeProduct?.status || 'ACTIVE',
   };
 };

@@ -57,6 +57,44 @@ export const orgAccessService = {
     user.role = normalizeRole(user.role);
     return user;
   },
+  async getAllNotificationRecipients({ audience = 'CUSTOMER', location = '', storeId = '', size = 500 } = {}) {
+    const getPage = (page) => {
+      const query=new URLSearchParams({audience,page:String(page),size:String(size)});
+      if(location&&location!=='ALL')query.set('location',location);
+      if(storeId)query.set('storeId',storeId);
+      return apiRequest(ORG_ACCESS_BASE_URL,`/api/admin/notification-recipients?${query}`,{timeoutMs:60000});
+    };
+    const first = await getPage(0);
+    if (!Array.isArray(first?.content) || !Number.isInteger(Number(first.totalElements))
+        || !Number.isInteger(Number(first.totalPages))) {
+      throw new Error('Org Access returned an invalid customer recipient list.');
+    }
+    const totalElements = Number(first.totalElements);
+    const totalPages = Number(first.totalPages);
+    const pages = [first];
+    // This endpoint builds its recipient snapshot per request. Fetch later pages
+    // in small batches instead of serially waiting on every page.
+    for (let start = 1; start < totalPages; start += 3) {
+      const batch = await Promise.all(Array.from(
+        { length: Math.min(3, totalPages - start) },
+        (_, index) => getPage(start + index),
+      ));
+      pages.push(...batch);
+    }
+    const recipients = new Map();
+    pages.forEach((response, page) => {
+      if (!Array.isArray(response?.content) || Number(response.page) !== page) {
+        throw new Error('The customer list changed while loading. Refresh and try again.');
+      }
+      response.content.forEach((recipient) => {
+        if (recipient?.id) recipients.set(String(recipient.id), recipient);
+      });
+    });
+    if (recipients.size !== totalElements) {
+      throw new Error('The customer list changed while loading. Refresh and try again.');
+    }
+    return [...recipients.values()];
+  },
   async updateMyName(name) {
     return apiRequest(ORG_ACCESS_BASE_URL, '/api/users/me/profile/name', {
       method: 'PUT',

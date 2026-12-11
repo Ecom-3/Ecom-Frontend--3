@@ -1,5 +1,5 @@
 .home-wrapper{background:#fff}
-.home-wrapper .category-nav-container{min-height:27px;padding:3px 4vw;gap:3px}
+.home-wrapper .category-nav-container{position:relative;z-index:2;flex:0 0 auto;min-height:27px;padding:3px 4vw;gap:3px}
 .home-wrapper .category-nav-item{flex-basis:72px;width:72px;min-width:72px;max-width:72px;gap:1px;padding-bottom:2px}
 .home-wrapper .category-icon-box svg{font-size:18px!important}
 .home-wrapper .category-label{font-size:10px!important}
@@ -21,7 +21,11 @@
 .home-wrapper .product-title{font-size:10px!important;min-height:27px;margin-bottom:2px!important}
 .home-wrapper .product-weight,.home-wrapper .product-store-line,.home-wrapper .product-delivery-line{font-size:8px!important}
 .home-wrapper .product-price{font-size:10px!important}
-.home-wrapper .add-btn{height:21px!important;padding:2px 9px!important;font-size:9px!important}
+.home-wrapper .product-actions{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.home-wrapper .product-details{display:flex;flex-direction:row;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
+.home-wrapper .product-weight,.home-wrapper .product-price{white-space:nowrap}
+.home-wrapper .add-btn{box-sizing:border-box;width:100%;min-width:0!important;height:auto!important;min-height:21px;padding:3px 4px!important;font-size:9px!important;line-height:1.1;white-space:normal}
+.home-wrapper .qty-control-box{width:100%}
 .home-wrapper .categories-and-promo-section{gap:20px;margin-bottom:8px}
 .home-wrapper .promo-banner-container{min-height:76px;padding:8px 14px;border-radius:10px}
 .home-wrapper .promo-welcome-tag{font-size:10px;margin-bottom:3px}

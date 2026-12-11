@@ -135,7 +135,7 @@ const CheckoutPage = () => {
        
       setDeliveryAddress(preferred.address);
     }
-  }, [selectableAddresses, selectedAddressId, addresses, setDeliveryAddress, selectedLocation, deliveryAddress]);
+  }, [selectableAddresses, selectedAddressId, addresses, setDeliveryAddress, selectedLocation, deliveryAddress, restoredCheckout.selectedAddressId, restoredCheckout.selectedAddressSnapshot]);
   const matchingSavedAddress = selectedLocation?.address
     ? addresses.find((item) => normalizeAddressText(item.address) === normalizeAddressText(selectedLocation.address))
     : null;
@@ -177,7 +177,6 @@ const CheckoutPage = () => {
   const selectedAddressKey = selectedAddress.id || addressMapQuery;
   useEffect(() => {
     if (hasCustomerCoordinates || !addressMapQuery.trim()) {
-      setResolvedAddressPoint(null);
       return undefined;
     }
     let cancelled = false;
@@ -195,6 +194,8 @@ const CheckoutPage = () => {
     }).catch(() => { if (!cancelled) setResolvedAddressPoint(null); });
     return () => { cancelled = true; };
   }, [hasCustomerCoordinates, addressMapQuery, addressPincode, selectedAddressKey]);
+  const usableResolvedAddressPoint = !hasCustomerCoordinates && addressMapQuery.trim()
+    && resolvedAddressPoint?.addressKey === selectedAddressKey ? resolvedAddressPoint : null;
   useEffect(() => {
     if (sessionStorage.getItem(COMPLETED_CHECKOUT_RETURN_KEY)) return;
     if (!hasCompleteProfile(user, [{}])) {
@@ -329,7 +330,7 @@ const CheckoutPage = () => {
     }
     chooseSavedAddress(address);
   };
-  const mapPoint = hasCustomerCoordinates ? { lat: customerLat, lng: customerLng } : resolvedAddressPoint?.addressKey === selectedAddressKey ? resolvedAddressPoint : null;
+  const mapPoint = hasCustomerCoordinates ? { lat: customerLat, lng: customerLng } : usableResolvedAddressPoint;
   const checkoutMapUrl = mapPoint ? openStreetMapEmbedUrl({ ...mapPoint, delta: 0.006 }) : '';
   const scheduleDatesFor = (group) => {
     const today = new Date();
@@ -550,7 +551,7 @@ const CheckoutPage = () => {
                 </Box>)}
                 {selectableAddresses.all.length > 3 && <Button className="checkout-more-addresses" onClick={() => setAddressPickerOpen(true)}>More saved addresses</Button>}
               </Box>
-              <Box className="checkout-address-map">{checkoutMapUrl ? <iframe title="Delivery location map" src={checkoutMapUrl} /> : <Box className="checkout-map-placeholder"><LocationOnOutlinedIcon /><Typography component="span">{hasCustomerCoordinates || resolvedAddressPoint?.addressKey === selectedAddressKey ? 'Loading map…' : 'Map location unavailable for this address'}</Typography></Box>}</Box>
+              <Box className="checkout-address-map">{checkoutMapUrl ? <iframe title="Delivery location map" src={checkoutMapUrl} /> : <Box className="checkout-map-placeholder"><LocationOnOutlinedIcon /><Typography component="span">{hasCustomerCoordinates || (addressMapQuery.trim() && !usableResolvedAddressPoint) ? 'Loading map…' : 'Map location unavailable for this address'}</Typography></Box>}</Box>
               <Button className="checkout-instructions-link" onClick={() => setDeliveryInstructionsOpen(true)}><HomeOutlinedIcon />{deliveryInstructions || deliveryPhotoUrls.length ? 'Delivery instructions added' : 'Add delivery instructions & photos'}</Button>
             </Box> : <Typography className="checkout-muted">Choose delivery for a store below to use a saved address.</Typography>}
           </Box>

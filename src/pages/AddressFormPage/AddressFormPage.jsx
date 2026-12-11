@@ -37,7 +37,7 @@ const AddressFormPage = () => {
   const [locationSummary, setLocationSummary] = useState(normalizeLocation(selectedLocation));
   const [manualMode, setManualMode] = useState(Boolean(location.state?.startManual || (!selectedLocation && editAddress?.manualLocation)));
   const [manualLocation, setManualLocation] = useState(selectedLocation ? addressFieldsFromLocation(selectedLocation) : draft?.manualLocation || editAddress?.manualLocation || addressFieldsFromLocation({}));
-  const [pinLookupStatus, setPinLookupStatus] = useState('');
+  const [pinLookupStatus, setPinLookupStatus] = useState({ pincode: '', message: '' });
   const [isLookingUpPin, setIsLookingUpPin] = useState(false);
 
   const [houseNumber, setHouseNumber] = useState(draft?.houseNumber || editAddress?.houseNumber || '');
@@ -52,21 +52,18 @@ const AddressFormPage = () => {
 
   useEffect(() => {
     const pincode = String(manualLocation.pincode || '').trim();
-    if (!manualMode || !/^[1-9]\\d{5}$/.test(pincode)) {
-      setPinLookupStatus('');
-      return undefined;
-    }
+    if (!manualMode || !/^[1-9]\\d{5}$/.test(pincode)) return undefined;
     let cancelled = false;
     const timeout = setTimeout(async () => {
       setIsLookingUpPin(true);
-      setPinLookupStatus('');
+      setPinLookupStatus({ pincode, message: '' });
       try {
         const response = await fetch(`https://api.postalpincode.in/pincode/${pincode}`);
         if (!response.ok) throw new Error('PIN lookup failed');
         const payload = await response.json();
         const offices = payload?.[0]?.Status === 'Success' ? payload[0].PostOffice : [];
         if (!offices?.length) {
-          if (!cancelled) setPinLookupStatus('No location details found. You can fill them in below.');
+          if (!cancelled) setPinLookupStatus({ pincode, message: 'No location details found. You can fill them in below.' });
           return;
         }
         const details = addressFieldsFromPostalLookup(offices[0]);
@@ -77,10 +74,10 @@ const AddressFormPage = () => {
             city: details.city,
             state: details.state,
           }));
-          setPinLookupStatus('Location details found. Check them and edit if needed.');
+          setPinLookupStatus({ pincode, message: 'Location details found. Check them and edit if needed.' });
         }
       } catch {
-        if (!cancelled) setPinLookupStatus('Could not look up this PIN. You can enter the location details manually.');
+        if (!cancelled) setPinLookupStatus({ pincode, message: 'Could not look up this PIN. You can enter the location details manually.' });
       } finally {
         if (!cancelled) setIsLookingUpPin(false);
       }
@@ -203,7 +200,7 @@ const AddressFormPage = () => {
               {isLookingUpPin && <CircularProgress size={19} aria-label="Looking up PIN code" />}
             </Box>
             {fieldErrors.pincode && <Typography id="error-pincode" role="alert" color="error" variant="caption">{fieldErrors.pincode}</Typography>}
-            {pinLookupStatus && <Typography role="status" className="pin-lookup-status">{pinLookupStatus}</Typography>}
+            {manualMode && pinLookupStatus.pincode === String(manualLocation.pincode || '').trim() && pinLookupStatus.message && <Typography role="status" className="pin-lookup-status">{pinLookupStatus.message}</Typography>}
           </Box>
           {['village', 'city', 'state', 'street'].map((key) => {
             const labels = { village: 'Village / Locality', city: 'City', state: 'State', street: 'Street / Road / Area' };

@@ -40,7 +40,7 @@ export default function Login({ initialMode = 'login' }) {
       let tokenCustomerId = null;
       try {
         const payload = JSON.parse(atob(result.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-        tokenCustomerId = payload.customerId || null;
+        tokenCustomerId = String(payload.accountType || '').toLowerCase() === 'customer' ? payload.customerId || null : null;
       } catch { /* The profile request below will report an invalid token. */ }
       let profile = null;
       try { profile = await customerProfileService.me({ expireSession: false }); } catch (requestError) {

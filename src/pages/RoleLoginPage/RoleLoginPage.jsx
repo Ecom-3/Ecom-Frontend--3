@@ -25,7 +25,9 @@ const RoleLoginPage = () => {
       }
       login(result.user, result.token);
 
-      navigate(teamLandingPath(role));
+      // Replace the login entry so browser Back cannot return a staff session
+      // to a customer page that was open before team sign-in.
+      navigate(teamLandingPath(role), { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed.');
     }

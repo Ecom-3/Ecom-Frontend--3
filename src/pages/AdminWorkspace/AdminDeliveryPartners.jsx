@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Avatar, Box, Button, Chip, Switch, TextField, Typography, FormControlLabel, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
-import { createDeliveryPartner, getDeliveryPartners, setDeliveryPartnerActive } from '../../services/deliveryPartnerApi';
+import { createDeliveryPartner, getDeliveryPartners, removeDeliveryPartner, setDeliveryPartnerActive } from '../../services/deliveryPartnerApi';
 import { deliveryPartnerLocation } from '../../services/deliveryPartnerLocation.js';
 import DeliveryPartnerDetailsDialog from '../../components/DeliveryPartnerDetailsDialog.jsx';
 import { orgAccessService } from '../../services/orgAccessService.js';
 import PasswordField from '../../components/PasswordField.jsx';
+import { INDIAN_DRIVING_LICENCE_FORMAT_HINT, validateIndianDrivingLicence } from '../../utils/indianDrivingLicence.js';
+import { INDIAN_VEHICLE_REGISTRATION_FORMAT_HINT, validateIndianVehicleRegistration } from '../../utils/indianVehicleRegistration.js';
 import TwoWheelerOutlinedIcon from '@mui/icons-material/TwoWheelerOutlined';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
@@ -42,12 +44,15 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [pendingStatus, setPendingStatus] = useState('');
+  const [removeTarget, setRemoveTarget] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPassword, setResetPassword] = useState('');
   const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
   const [resetError, setResetError] = useState('');
   const [resetting, setResetting] = useState(false);
-  const [resetMessage, setResetMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [form, setForm] = useState({name:'',mobile:'',username:'',email:'',password:'',vehicleType:'Bike',vehicleNumber:'',licenceNumber:'',address:'',active:true,storeId:''});
@@ -92,7 +97,6 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
   const pageSize = 4;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visiblePartners = filtered.slice((page - 1) * pageSize, page * pageSize);
-  useEffect(() => { setPage(1); }, [query, statusFilter, locationFilter, sortOrder]);
   const locationStores = useMemo(() => stores.filter((store) =>
     String(store.location || '').trim().toLowerCase() === String(location || '').trim().toLowerCase() && managerStoreIds.includes(String(store.id))), [stores, location, managerStoreIds]);
   const updateStatus = async (partner, active) => {
@@ -103,6 +107,18 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
     } catch (reason) { setError(reason.message || 'Unable to update partner status.'); }
     finally { setPendingStatus(''); }
   };
+  const confirmRemove = async () => {
+    if (!removeTarget || removing) return;
+    setRemoving(true); setRemoveError(''); setError('');
+    try {
+      await removeDeliveryPartner(removeTarget.id);
+      setPartners((current) => current.filter((item) => String(item.id) !== String(removeTarget.id)));
+      setPage(1);
+      setSuccessMessage(`${removeTarget.name || 'Delivery Partner'} was removed. Their access has been revoked.`);
+      setRemoveTarget(null);
+    } catch (reason) { setRemoveError(reason.message || 'Unable to remove this delivery partner.'); }
+    finally { setRemoving(false); }
+  };
   const submitPasswordReset = async () => {
     setResetError('');
     if (resetPassword.length < 8 || resetPassword.length > 100) return setResetError('Password must be between 8 and 100 characters.');
@@ -111,7 +127,7 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
     try {
       await orgAccessService.resetManagedStaffPassword(resetTarget?.id, resetPassword);
       setResetTarget(null); setResetPassword(''); setResetPasswordConfirm('');
-      setResetMessage(`Password reset for ${resetTarget?.name || 'Delivery Partner'}. Existing sessions have been signed out.`);
+      setSuccessMessage(`Password reset for ${resetTarget?.name || 'Delivery Partner'}. Existing sessions have been signed out.`);
     } catch (reason) { setResetError(reason.message || 'Unable to reset this Delivery Partner password.'); }
     finally { setResetting(false); }
   };
@@ -130,8 +146,16 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
     if (!form.vehicleType.trim()) next.vehicleType='Vehicle type is required.';
     if (!form.vehicleNumber.trim()) next.vehicleNumber='Vehicle number is required.';
     else if (form.vehicleNumber.length>40) next.vehicleNumber='Vehicle number must be 40 characters or fewer.';
+    else {
+      const vehicleNumberError=validateIndianVehicleRegistration(form.vehicleNumber);
+      if(vehicleNumberError) next.vehicleNumber=vehicleNumberError;
+    }
     if (!form.licenceNumber.trim()) next.licenceNumber='Licence number is required.';
     else if (form.licenceNumber.length>60) next.licenceNumber='Licence number must be 60 characters or fewer.';
+    else {
+      const licenceError=validateIndianDrivingLicence(form.licenceNumber);
+      if(licenceError) next.licenceNumber=licenceError;
+    }
     if (form.address.length>700) next.address='Address must be 700 characters or fewer.';
     if (role==='location-admin' && !form.storeId) next.storeId='Select a store in your assigned location.';
     setFieldErrors(next); return !Object.keys(next).length;
@@ -151,7 +175,7 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
       setFormError(reason.message||'Unable to create delivery partner.');
     } finally { setCreating(false); }
   };
-  const field=(key,label,type='text',required=false,maxLength)=> <TextField key={key} fullWidth label={label} type={type} required={required} value={form[key]} slotProps={{htmlInput:maxLength?{maxLength}:undefined}} error={Boolean(fieldErrors[key])} helperText={fieldErrors[key]} onChange={(event)=>setForm((current)=>({...current,[key]:event.target.value}))}/>;
+  const field=(key,label,type='text',required=false,maxLength)=> <TextField key={key} fullWidth label={label} type={type} required={required} value={form[key]} slotProps={{htmlInput:maxLength?{maxLength}:undefined}} error={Boolean(fieldErrors[key])} helperText={fieldErrors[key]||(key==='licenceNumber'?INDIAN_DRIVING_LICENCE_FORMAT_HINT:key==='vehicleNumber'?INDIAN_VEHICLE_REGISTRATION_FORMAT_HINT:undefined)} onChange={(event)=>{setForm((current)=>({...current,[key]:event.target.value}));if(fieldErrors[key])setFieldErrors((current)=>({...current,[key]:''}));}}/>;
 
   const activeCount = partners.filter((partner) => partner.status === 'Active' || partner.active === true).length;
   const inactiveCount = Math.max(0, partners.length - activeCount);
@@ -176,17 +200,17 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
         </Box>
       </Box>
       <Box sx={{ display: 'flex', gap: .8, flexWrap: 'wrap', alignItems: 'center', mb: 1, p: .8, bgcolor: '#fff', borderRadius: 2, border: '1px solid #e5efeb' }}>
-        <TextField size="small" placeholder="Search by partner name, store, location, bike number..." value={query} onChange={(event) => setQuery(event.target.value)} sx={{ flex: '1 1 300px', '& .MuiOutlinedInput-root': { height: 38, borderRadius: 1.7 }, '& input': { fontSize: 10.5 } }} />
-        <TextField select size="small" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} sx={{ minWidth: 120, '& .MuiOutlinedInput-root': { height: 38, fontSize: 10.5 } }}><MenuItem value="all">All Status</MenuItem><MenuItem value="active">Active</MenuItem><MenuItem value="inactive">Inactive</MenuItem></TextField>
-        <TextField select size="small" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} sx={{ minWidth: 125, '& .MuiOutlinedInput-root': { height: 38, fontSize: 10.5 } }}><MenuItem value="all">All Locations</MenuItem>{[...new Set(partners.map((partner) => displayRegion(partner.location)).filter(Boolean))].map((region) => <MenuItem key={region} value={region}>{region}</MenuItem>)}</TextField>
-        <TextField select size="small" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} sx={{ minWidth: 110, '& .MuiOutlinedInput-root': { height: 38, fontSize: 10.5 } }}><MenuItem value="newest">Newest</MenuItem><MenuItem value="name">Name</MenuItem></TextField>
+        <TextField size="small" placeholder="Search by partner name, store, location, bike number..." value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} sx={{ flex: '1 1 300px', '& .MuiOutlinedInput-root': { height: 38, borderRadius: 1.7 }, '& input': { fontSize: 10.5 } }} />
+        <TextField select size="small" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} sx={{ minWidth: 120, '& .MuiOutlinedInput-root': { height: 38, fontSize: 10.5 } }}><MenuItem value="all">All Status</MenuItem><MenuItem value="active">Active</MenuItem><MenuItem value="inactive">Inactive</MenuItem></TextField>
+        <TextField select size="small" value={locationFilter} onChange={(event) => { setLocationFilter(event.target.value); setPage(1); }} sx={{ minWidth: 125, '& .MuiOutlinedInput-root': { height: 38, fontSize: 10.5 } }}><MenuItem value="all">All Locations</MenuItem>{[...new Set(partners.map((partner) => displayRegion(partner.location)).filter(Boolean))].map((region) => <MenuItem key={region} value={region}>{region}</MenuItem>)}</TextField>
+        <TextField select size="small" value={sortOrder} onChange={(event) => { setSortOrder(event.target.value); setPage(1); }} sx={{ minWidth: 110, '& .MuiOutlinedInput-root': { height: 38, fontSize: 10.5 } }}><MenuItem value="newest">Newest</MenuItem><MenuItem value="name">Name</MenuItem></TextField>
         <Button aria-label="Filters" sx={{ minWidth: 38, width: 38, height: 38, borderRadius: 1.5, bgcolor: '#eff8f4', color: '#07945a' }}><FilterListOutlinedIcon fontSize="small" /></Button>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4,minmax(0,1fr))' }, gap: 1, mb: 1 }}>
         {statCards.map((card) => <Box key={card.label} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1.1, minHeight: 62, borderRadius: 2, border: `1px solid ${card.color}20`, background: `linear-gradient(120deg,${card.tint},#fff)` }}><Box sx={{ width: 32, height: 32, display: 'grid', placeItems: 'center', borderRadius: 1.5, bgcolor: `${card.color}19`, color: card.color }}>{card.icon}</Box><Box><Typography sx={{ color: '#597064', fontSize: 10, fontWeight: 650 }}>{card.label}</Typography><Typography sx={{ fontWeight: 850, color: '#19372b', lineHeight: 1.1, fontSize: 16 }}>{loading ? '-' : card.value}</Typography><Typography sx={{ color: '#80948a', fontSize: 9 }}>{card.hint}</Typography></Box></Box>)}
       </Box>
       {error && <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" onClick={load}>Retry</Button>}>{error}</Alert>}
-      {resetMessage && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setResetMessage('')}>{resetMessage}</Alert>}
+      {successMessage && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccessMessage('')}>{successMessage}</Alert>}
       {loading ? <Typography>Loading delivery partners...</Typography> : filtered.length ? visiblePartners.map((partner) => <Box key={partner.id} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'minmax(185px,1.4fr) minmax(100px,.8fr) minmax(130px,1fr) minmax(100px,.8fr) auto' }, justifyContent: 'space-between', alignItems: 'center', columnGap: 1, rowGap: .6, p: .85, mb: .55, border: '1px solid #e7efed', borderLeft: `2px solid ${partner.status === 'Active' ? '#20b96b' : '#f16c78'}`, borderRadius: 2, bgcolor: '#fff', boxShadow: '0 2px 8px #163f2a08' }}>
         <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: .8 }}><Avatar sx={{ width: 36, height: 36, bgcolor: '#e5f4ed', color: '#07834e' }}><TwoWheelerOutlinedIcon sx={{ fontSize: 22 }} /></Avatar><Box sx={{ minWidth: 0 }}><Typography noWrap fontWeight={750} sx={{ color: '#20372d', fontSize: 11 }}>{partner.name || 'Delivery Partner'}</Typography><Typography noWrap sx={{ fontSize: 9, color: '#72897e' }}>Bike No: {partner.vehicleNumber || 'Not recorded'}</Typography><Chip size="small" label={partner.licenceNumber ? 'Verified' : 'Unverified'} sx={{ height: 14, fontSize: 8, bgcolor: partner.licenceNumber ? '#e5f8ec' : '#eef2f4', color: partner.licenceNumber ? '#13844c' : '#65737d' }} /></Box></Box>
@@ -197,6 +221,7 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: .5, justifyContent: 'flex-end' }}>
           {role==='location-admin'&&<FormControlLabel sx={{m:0}} label="" control={<Switch size="small" checked={partner.active ?? partner.status==='Active'} disabled={pendingStatus===String(partner.id)} onChange={(event)=>updateStatus(partner,event.target.checked)} slotProps={{input:{'aria-label':`Set ${partner.name} active status`}}}/>}/>}
           {role==='location-admin'&&<Button size="small" onClick={()=>{setResetTarget(partner);setResetPassword('');setResetPasswordConfirm('');setResetError('');}}>Reset</Button>}
+          {role==='super-admin'&&<Button size="small" color="error" disabled={removing} onClick={()=>{setRemoveTarget(partner);setRemoveError('');}}>Remove</Button>}
           <Button size="small" startIcon={<VisibilityOutlinedIcon sx={{fontSize:'13px !important'}}/>} onClick={() => setSelected(partner)} sx={{minWidth:52,px:.8,bgcolor:'#f1f8f5',color:'#176246',fontSize:9,textTransform:'none'}}>View</Button>
           <Button size="small" startIcon={<LocationOnOutlinedIcon sx={{fontSize:'13px !important'}}/>} onClick={() => setSelected(partner)} sx={{minWidth:58,px:.8,bgcolor:'#f1f8f5',color:'#176246',fontSize:9,textTransform:'none'}}>Location</Button>
           <Button size="small" aria-label={`More actions for ${partner.name}`} onClick={() => setSelected(partner)} sx={{minWidth:26,width:26,height:27,p:0,bgcolor:'#f1f8f5',color:'#176246'}}><MoreVertOutlinedIcon sx={{fontSize:17}}/></Button>
@@ -205,6 +230,17 @@ export default function AdminDeliveryPartners({ role, location, stores = [] }) {
       {!loading&&filtered.length>0&&<Box sx={{display:'flex',alignItems:'center',justifyContent:'space-between',px:.5,pt:.35}}><Typography sx={{fontSize:9,color:'#72877e'}}>Showing {Math.min(filtered.length,(page-1)*pageSize+1)} - {Math.min(filtered.length,page*pageSize)} of {filtered.length} delivery partners</Typography><Box sx={{display:'flex',alignItems:'center',gap:.5}}><Button size="small" disabled={page===1} onClick={()=>setPage((value)=>Math.max(1,value-1))} sx={{minWidth:24,width:24,p:0,color:'#637e71'}}><NavigateBeforeOutlinedIcon fontSize="small"/></Button><Typography sx={{px:1,py:.3,bgcolor:'#087b50',color:'#fff',borderRadius:1,fontSize:9}}>{page}</Typography><Button size="small" disabled={page===pageCount} onClick={()=>setPage((value)=>Math.min(pageCount,value+1))} sx={{minWidth:24,width:24,p:0,color:'#637e71'}}><NavigateNextOutlinedIcon fontSize="small"/></Button></Box></Box>}
     </Box>
     <DeliveryPartnerDetailsDialog partner={selected} onClose={() => setSelected(null)} />
+    <Dialog open={Boolean(removeTarget)} onClose={() => { if (!removing) setRemoveTarget(null); }} fullWidth maxWidth="sm">
+      <DialogTitle>Remove delivery partner?</DialogTitle>
+      <DialogContent sx={{pt:'12px !important'}}>
+        <Typography>{removeTarget?.name || removeTarget?.username} will be removed from the partner list and signed out. Their account record and historical delivery data will be retained.</Typography>
+        {removeError && <Alert severity="error" sx={{mt:2}}>{removeError}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={removing} onClick={()=>setRemoveTarget(null)}>Cancel</Button>
+        <Button color="error" variant="contained" disabled={removing} onClick={confirmRemove}>{removing?'Removing...':'Remove partner'}</Button>
+      </DialogActions>
+    </Dialog>
     <Dialog open={Boolean(resetTarget)} onClose={() => { if (!resetting) setResetTarget(null); }} fullWidth maxWidth="sm">
       <DialogTitle>Reset Delivery Partner password</DialogTitle>
       <DialogContent sx={{display:'grid',gap:2,pt:'12px !important'}}>

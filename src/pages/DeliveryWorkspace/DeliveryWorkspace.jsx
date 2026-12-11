@@ -17,7 +17,7 @@ import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNone
 import NearMeOutlinedIcon from '@mui/icons-material/NearMeOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { getMyDeliveryProfile, getMyDeliveries, updateMyDeliveryProfile, setMyAvailability, saveMyDeliveryLocation, deliveryAction, requestDeliveryOtp } from '../../services/deliveryPartnerApi';
 import { orgAccessService } from '../../services/orgAccessService';
@@ -124,7 +124,19 @@ const OrderDetails = ({ order }) => {
 
 const DeliveryWorkspace = ({ section = 'dashboard' }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, setUser, logout } = useContext(AppContext);
+  useEffect(() => {
+    const safePath = location.pathname.startsWith('/delivery') ? location.pathname : '/delivery';
+    window.history.replaceState({ ...(window.history.state || {}), deliveryPortal: true }, '', safePath);
+    window.history.pushState({ deliveryPortal: true }, '', safePath);
+    const keepInPortal = () => {
+      if (!window.location.pathname.startsWith('/delivery')) navigate('/delivery', { replace: true });
+      else window.history.pushState({ deliveryPortal: true }, '', window.location.href);
+    };
+    window.addEventListener('popstate', keepInPortal);
+    return () => window.removeEventListener('popstate', keepInPortal);
+  }, [location.pathname, navigate]);
   const [allOrders, setAllOrders] = useState([]);
   const orders = allOrders.filter(order => !['DELIVERED', 'CANCELLED', 'RETURNED', 'FAILED'].includes(order.status));
   const [message, setMessage] = useState('');
@@ -380,7 +392,7 @@ const DeliveryWorkspace = ({ section = 'dashboard' }) => {
         ].map(([label,value,icon,tone])=><Box className={`dw-metric ${tone}`} key={label}><Box>{icon}</Box><section><strong>{value}</strong><small>{label}</small></section></Box>)}</Box>
         <Box className="dw-dashboard-charts">
           <Box className="dw-dashboard-card"><Typography className="dw-card-title">Deliveries Over Time</Typography><Box className="dw-line-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={trendData} margin={{top:8,right:8,left:-20,bottom:0}}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eeeb"/><XAxis dataKey="label" tick={{fontSize:9}} interval="preserveStartEnd"/><YAxis allowDecimals={false} tick={{fontSize:9}}/><Tooltip/><Legend wrapperStyle={{fontSize:9}}/><Line type="monotone" dataKey="Delivered" stroke="#078b4b" strokeWidth={2} dot={{r:2,fill:'#fff',strokeWidth:2}}/><Line type="monotone" dataKey="Failed" name="Failed / Cancelled" stroke="#d92f24" strokeWidth={1.5} dot={{r:2}}/></LineChart></ResponsiveContainer></Box>{!period.length&&<span className="dw-chart-empty">No completed deliveries in this period</span>}</Box>
-          <Box className="dw-dashboard-card"><Typography className="dw-card-title">Success vs Failed / Cancelled</Typography><Box className="dw-success-chart"><Box className="dw-success-donut"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={outcomeData.length?outcomeData:[{name:'No deliveries',value:1,fill:'#e7eeea'}]} dataKey="value" nameKey="name" innerRadius="67%" outerRadius="88%" stroke="none">{(outcomeData.length?outcomeData:[{name:'No deliveries',value:1,fill:'#e7eeea'}]).map((item,index)=><Cell key={item.name} fill={item.fill||OUTCOME_COLORS[item.name]||'#e7eeea'}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer><Box><strong>{successRate}%</strong><small>Success Rate</small></Box></Box><Box className="dw-success-legend"><span><i className="delivered"/>Delivered <b>{delivered.length}</b></span><span><i className="failed"/>Failed / Cancelled <b>{period.length-delivered.length}</b></span><hr/><strong>Total Deliveries <b>{period.length}</b></strong></Box></Box></Box>
+          <Box className="dw-dashboard-card"><Typography className="dw-card-title">Success vs Failed / Cancelled</Typography><Box className="dw-success-chart"><Box className="dw-success-donut"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={outcomeData.length?outcomeData:[{name:'No deliveries',value:1,fill:'#e7eeea'}]} dataKey="value" nameKey="name" innerRadius="67%" outerRadius="88%" stroke="none">{(outcomeData.length?outcomeData:[{name:'No deliveries',value:1,fill:'#e7eeea'}]).map((item)=><Cell key={item.name} fill={item.fill||OUTCOME_COLORS[item.name]||'#e7eeea'}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer><Box><strong>{successRate}%</strong><small>Success Rate</small></Box></Box><Box className="dw-success-legend"><span><i className="delivered"/>Delivered <b>{delivered.length}</b></span><span><i className="failed"/>Failed / Cancelled <b>{period.length-delivered.length}</b></span><hr/><strong>Total Deliveries <b>{period.length}</b></strong></Box></Box></Box>
         </Box>
         <Box className="dw-today-summary"><Typography className="dw-card-title"><CalendarMonthOutlinedIcon/>Today's Summary</Typography><Box><DirectionsBikeOutlinedIcon/><strong>{today}</strong><small>Delivered</small></Box><Box><span className="dw-summary-x">×</span><strong>{period.filter((order)=>['Failed','Cancelled'].includes(outcomeOf(order))&&new Date(historyDate(order)).toDateString()===new Date(reportNow).toDateString()).length}</strong><small>Failed / Cancelled</small></Box><Box><AccountBalanceWalletOutlinedIcon/><strong>{money(delivered.filter((order)=>new Date(historyDate(order)).toDateString()===new Date(reportNow).toDateString()).reduce((sum,order)=>sum+orderTotalOf(order),0))}</strong><small>Earnings (Value Handled)</small></Box><Box><AccessTimeOutlinedIcon/><strong>{successRate}%</strong><small>Success Rate</small></Box></Box>
         <Box className="dw-quick-actions"><Typography className="dw-card-title">Quick Actions</Typography><Box>{[

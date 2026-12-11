@@ -8,6 +8,9 @@ export const getCustomers = ({ page = 0, size = 25 } = {}) => {
   return apiRequest(baseUrl, `/api/v1/admin/customers?${query}`);
 };
 
+export const getCustomerAddresses = (customerId) =>
+  apiRequest(baseUrl, `/api/v1/admin/customers/${encodeURIComponent(customerId)}/addresses`);
+
 export const getCustomerTotal = async () => {
   const response = await getCustomers({ page: 0, size: 1 });
   const total = Number(response?.totalElements);

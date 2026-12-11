@@ -14,6 +14,9 @@ export const moderateReview = (reviewId, { status, adminReply = '' }) => request
   method: 'PATCH', body: JSON.stringify({ status: String(status).toUpperCase(), adminReply }),
 });
 
+export const getAdminCustomerReviews = (customerId) =>
+  request(`/api/v1/reviews/admin/customer/${encodeURIComponent(customerId)}`);
+
 export const getMyReviews = () => request('/api/v1/reviews/mine');
 export const getProductReviews = (productId) => request(`/api/v1/reviews/products/${encodeURIComponent(productId)}`);
 

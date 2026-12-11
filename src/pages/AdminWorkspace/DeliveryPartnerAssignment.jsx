@@ -4,7 +4,7 @@ import { Alert,Box,Button,Dialog,DialogContent,MenuItem,Select,Typography } from
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { addTrackingEvent, assignShipmentDeliveryPartner, getShipmentByOrderId, retryCarrierShipment } from '../../services/fulfillmentApi';
-import { getOrder, getOrderItems, normalizeOrder } from '../../services/orderApi';
+import { getOrder, getOrderItems, normalizeOrder, updateOrderStatus } from '../../services/orderApi';
 import { prepareShipmentForAssignment } from '../../services/orderServiceWorkflow';
 import { assignDeliveryPartnerForShipment, retryFailedCarrierDelivery } from './deliveryPartnerAssignmentWorkflow';
 
@@ -69,7 +69,7 @@ const DeliveryPartnerAssignment=({orderId})=>{
       throw new Error(message);
     }
     const assignedShipment=await assignDeliveryPartnerForShipment({
-      shipment:currentShipment,order,partner,assignShipmentDeliveryPartner,addTrackingEvent,
+      shipment:currentShipment,order,partner,assignShipmentDeliveryPartner,addTrackingEvent,updateOrderStatus,
     });
     setShipment(assignedShipment);
     setSuccess(`Order assigned to ${partner.name}.`);

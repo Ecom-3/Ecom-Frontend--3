@@ -122,8 +122,13 @@ export const storeDeliversTo = (store, location) => Boolean(store && location &&
 export const deliveryProducts = (products, mappings, stores, location) => {
   const eligible = new Map(stores.filter((store) => storeDeliversTo(store, location) || isGlobalStore(store)).map((store) => [String(store.id), store]));
   const masters = new Map(products.map((product) => [String(product.productId ?? product.id), product]));
-  const rows = mappings.length ? mappings.filter((item) => item.product && String(item.status).toLowerCase() !== 'inactive')
-    .map((item) => ({ ...(masters.get(String(item.productId)) || item.product), available:item.available !== false, storeId: item.storeId })) : products;
+  const rows = mappings.length ? mappings.filter((item) => String(item.status).toLowerCase() !== 'inactive')
+    .map((item) => {
+      // Category results can contain products that were not in the initial
+      // catalog page. Prefer the current product pool, then the mapping copy.
+      const product = masters.get(String(item.productId)) || item.product;
+      return product ? { ...product, available: item.available !== false, storeId: item.storeId } : null;
+    }).filter(Boolean) : products;
   const nearbyRows = rows.filter((item) => item.active !== false && String(item.status).toLowerCase() !== 'inactive' && eligible.has(String(item.storeId)) && isProductEligibleForStore(item, eligible.get(String(item.storeId))))
     .map((item) => {
       const store = eligible.get(String(item.storeId));

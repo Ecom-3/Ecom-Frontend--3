@@ -40,8 +40,9 @@ const HomeHeaderBanner = () => {
       } catch { if (active) setUnreadNotifications({ userId: user.id, count: 0 }); }
     };
     loadUnread();
+    window.addEventListener('customer-notifications-read',loadUnread);
     const timer = window.setInterval(loadUnread, 60000);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => { active = false; window.removeEventListener('customer-notifications-read',loadUnread); window.clearInterval(timer); };
   }, [isLoggedIn, user?.id]);
 
   const categories = [
@@ -122,7 +123,7 @@ const HomeHeaderBanner = () => {
             <Box
               key={index}
               className={`banner-category-item ${isSelected ? 'active' : ''}`}
-              onClick={() => setSelectedCategory(cat.name)}
+              onClick={() => { setHomeSearchQuery(''); setSelectedCategory(cat.name); }}
             >
               <Box className="category-icon-circle">{cat.icon}</Box>
               <Typography className="category-name-text">{cat.name}</Typography>

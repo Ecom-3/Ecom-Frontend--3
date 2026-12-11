@@ -1,20 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getCachedStoreDeliveryQuote } from '../services/catalogApi';
 import { GLOBAL_STORE_LISTING, isGlobalStore, parseDeliveryModes, storeDeliversTo } from '../utils/storeDelivery';
 
 export const useOrderableStores = (stores = [], location = null, hasGlobalProducts = false) => {
-  const [orderableStores, setOrderableStores] = useState([]);
+  const [resolvedStores, setResolvedStores] = useState(null);
+  const globalStores = useMemo(() => {
+    const result = stores.filter(isGlobalStore);
+    if (hasGlobalProducts && !result.length) result.push(GLOBAL_STORE_LISTING);
+    return result;
+  }, [stores, hasGlobalProducts]);
+  const localStores = useMemo(() => stores.filter((store) => storeDeliversTo(store, location)), [stores, location]);
+  const hasCoordinates = Number.isFinite(Number(location?.latitude)) && Number.isFinite(Number(location?.longitude));
 
   useEffect(() => {
     let cancelled = false;
-    const globalStores = stores.filter(isGlobalStore);
-    if (hasGlobalProducts && !globalStores.length) globalStores.push(GLOBAL_STORE_LISTING);
-    const localStores = stores.filter((store) => storeDeliversTo(store, location));
-    setOrderableStores(globalStores);
-    if (!Number.isFinite(Number(location?.latitude)) || !Number.isFinite(Number(location?.longitude))) {
-      setOrderableStores(globalStores);
-      return () => { cancelled = true; };
-    }
+    if (!hasCoordinates) return () => { cancelled = true; };
     Promise.all(localStores.map(async (store) => {
       try {
         const quote = await getCachedStoreDeliveryQuote(store.id, {
@@ -28,10 +28,13 @@ export const useOrderableStores = (stores = [], location = null, hasGlobalProduc
         return null;
       }
     })).then((results) => {
-      if (!cancelled) setOrderableStores([...results.filter(Boolean), ...globalStores]);
+      if (!cancelled) setResolvedStores({ stores, location, hasGlobalProducts, value: [...results.filter(Boolean), ...globalStores] });
     });
     return () => { cancelled = true; };
-  }, [stores, location, hasGlobalProducts]);
+  }, [stores, location, hasGlobalProducts, hasCoordinates, localStores, globalStores]);
 
-  return orderableStores;
+  const resolvedMatchesCurrent = resolvedStores?.stores === stores
+    && resolvedStores?.location === location
+    && resolvedStores?.hasGlobalProducts === hasGlobalProducts;
+  return hasCoordinates && resolvedMatchesCurrent ? resolvedStores.value : globalStores;
 };

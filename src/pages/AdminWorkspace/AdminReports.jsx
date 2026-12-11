@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Box, Button, MenuItem, Select, TextField, Typography } from '@mui/material';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import { Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { buildReportExport, calculateStorePerformance, downloadJsonReport, filterReportOrders, reportProductCount, reportStockUnits, summarizeOrders } from './adminReportData.js';
 import './AdminReports.css';
 import './AdminReportsReference.css';
@@ -38,13 +38,13 @@ const AdminReports = ({ orders, customerTotal, customerError = '', showCustomerM
       return groups;
     }, {})).sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'orders' ? b.orders - a.orders : b.revenue - a.revenue)
     : performance;
-  const trends = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+  const trends = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - (6 - index));
     const key = date.toISOString().slice(0, 10);
     const rows = filtered.filter((order) => String(order.createdAt || order.created_at || '').slice(0, 10) === key);
     return { day: date.toLocaleDateString('en-IN', { month: 'short', day: '2-digit' }), revenue: rows.reduce((sum, order) => sum + Number(order.totalAmount ?? order.total ?? 0), 0), orders: rows.length };
-  }), [filtered]);
-  const statusSummary = useMemo(() => {
+  });
+  const statusSummary = (() => {
     const buckets = [{ name: 'Delivered', color: '#08a64d', value: 0 }, { name: 'Created', color: '#1684f5', value: 0 }, { name: 'Processing', color: '#ff9200', value: 0 }, { name: 'Pending', color: '#8a32ef', value: 0 }];
     filtered.forEach((order) => {
       const value = String(order.status || '').toUpperCase();
@@ -54,7 +54,7 @@ const AdminReports = ({ orders, customerTotal, customerError = '', showCustomerM
       else buckets[3].value += 1;
     });
     return buckets;
-  }, [filtered]);
+  })();
   const reset = () => {
     setFrom(''); setTo(''); setLocation(fixedLocation || 'All'); setStore('All'); setSort('revenue'); setExportMessage('');
   };

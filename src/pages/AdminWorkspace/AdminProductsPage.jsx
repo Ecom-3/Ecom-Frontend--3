@@ -3,14 +3,11 @@ import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, Tooltip, Ty
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
-import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import PowerSettingsNewOutlinedIcon from '@mui/icons-material/PowerSettingsNewOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
-import FormatListBulletedOutlinedIcon from '@mui/icons-material/FormatListBulletedOutlined';
-import GridViewOutlinedIcon from '@mui/icons-material/GridViewOutlined';
 import KeyboardArrowLeftOutlinedIcon from '@mui/icons-material/KeyboardArrowLeftOutlined';
 import KeyboardArrowRightOutlinedIcon from '@mui/icons-material/KeyboardArrowRightOutlined';
 import SafeProductImage from '../../components/SafeProductImage/SafeProductImage.jsx';
@@ -27,7 +24,6 @@ export default function AdminProductsPage({ records = [], categories = [], store
   const [stock, setStock] = useState('Stock Status');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
-  const [grid, setGrid] = useState(false);
   const pageSize = 6;
   const categoryOptions = useMemo(() => ['All Categories', ...new Set((locationScoped ? categories : [...categories, ...records.map((item) => typeof item.category === 'object' ? item.category?.name : item.category)]).map((item) => typeof item === 'string' ? item : item?.name).filter(Boolean))], [categories, records, locationScoped]);
   const locationOptions = useMemo(() => ['All Locations', ...new Set([...stores.map((item) => item.location), ...inventory.map((item) => item.location)].filter(Boolean))], [stores, inventory]);
@@ -71,9 +67,8 @@ export default function AdminProductsPage({ records = [], categories = [], store
         <Select size="small" value={location} onChange={resetPage(setLocation)} sx={{ minWidth: 130, fontSize: 11 }}>{locationOptions.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}</Select>
         <Select size="small" value={stock} onChange={resetPage(setStock)} sx={{ minWidth: 120, fontSize: 11 }}><MenuItem value="Stock Status">Stock Status</MenuItem><MenuItem value="In Stock">In Stock</MenuItem><MenuItem value="Low Stock">Low Stock</MenuItem><MenuItem value="Out of Stock">Out of Stock</MenuItem></Select>
         <Select size="small" value={sort} onChange={resetPage(setSort)} sx={{ minWidth: 100, fontSize: 11 }}><MenuItem value="newest">Newest</MenuItem><MenuItem value="oldest">Oldest</MenuItem><MenuItem value="name">Name</MenuItem></Select>
-        <Tooltip title={grid ? 'Show list' : 'Show grid'}><IconButton onClick={() => setGrid((value) => !value)} sx={{ color: '#075f43', bgcolor: grid ? '#087451' : '#edf7f2', '&:hover': { bgcolor: '#087451', color: '#fff' } }}>{grid ? <FormatListBulletedOutlinedIcon fontSize="small"/> : <GridViewOutlinedIcon fontSize="small"/>}</IconButton></Tooltip>
       </Box>
-      {grid ? <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 1 }}>{visible.map((product) => <Box key={product.id} sx={{ p: 1.2, border: '1px solid #e5ece8', borderRadius: 1.5 }}><SafeProductImage src={product.image || productImageFor(product)} alt="" style={{ width: '100%', height: 105, objectFit: 'contain', background: '#f6f8f7', borderRadius: 7 }}/><Typography fontWeight={800} fontSize={12} mt={.8}>{product.name}</Typography><Typography variant="caption">{product.sku || product.masterSku || 'No SKU'}</Typography><Box sx={{ display: 'flex', gap: .5, mt: .8 }}><Chip size="small" label={`₹${Number(product.price || product.defaultPrice || 0).toLocaleString('en-IN')}`}/><Chip size="small" label={`Stock: ${stockCount(product)}`}/></Box><Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: .5 }}><IconButton size="small" onClick={() => onView(product)}><VisibilityOutlinedIcon fontSize="small"/></IconButton><IconButton size="small" onClick={() => onEdit(product)}><EditOutlinedIcon fontSize="small"/></IconButton></Box></Box>)}</Box> : <Box sx={{ width: '100%', minWidth: 0, overflowX: 'hidden' }}>
+      <Box sx={{ width: '100%', minWidth: 0, overflowX: 'hidden' }}>
         <Box component="table" className="admin-products-table" sx={{ width: '100%', minWidth: 0, tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 3px', '& th': { p: .9, color: '#fff', textAlign: 'left', fontSize: 10, whiteSpace: 'nowrap', bgcolor: '#075b40' }, '& th:first-of-type': { borderRadius: '8px 0 0 8px' }, '& th:last-of-type': { borderRadius: '0 8px 8px 0' }, '& td': { px: .8, py: .55, borderBottom: '1px solid #edf1ef', fontSize: 10, verticalAlign: 'middle' } }}>
           <Box component="thead"><Box component="tr">{['Product', 'SKU', 'Category', 'Price', 'Stock (Total)', 'Stores', 'Status', 'Actions'].map((heading) => <Box component="th" key={heading}>{heading}</Box>)}</Box></Box>
           <Box component="tbody">{visible.map((product) => {
@@ -93,7 +88,7 @@ export default function AdminProductsPage({ records = [], categories = [], store
             </Box>;
           })}{!visible.length&&<Box component="tr"><Box component="td" colSpan={9} sx={{ py: 5, textAlign: 'center', color: '#68776f' }}>No products match these filters.</Box></Box>}</Box>
         </Box>
-      </Box>}
+      </Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1, px: .3 }}><Typography variant="caption" color="text.secondary">Showing {filtered.length ? (safePage - 1) * pageSize + 1 : 0}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length.toLocaleString('en-IN')} products · {activeCount} active</Typography><Box sx={{ display: 'flex', alignItems: 'center' }}><IconButton size="small" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><KeyboardArrowLeftOutlinedIcon/></IconButton><Button size="small" sx={{ minWidth: 28, bgcolor: '#087451', color: '#fff' }}>{safePage}</Button><IconButton size="small" disabled={safePage >= pages} onClick={() => setPage((value) => Math.min(pages, value + 1))}><KeyboardArrowRightOutlinedIcon/></IconButton></Box></Box>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: .7, mt: .4 }}>{onImport&&<Button onClick={onImport}>Import</Button>}{onExport&&<Button onClick={onExport}>Export</Button>}{onCreate&&<Button variant="contained" onClick={onCreate}>Create Product</Button>}</Box>
     </Box>

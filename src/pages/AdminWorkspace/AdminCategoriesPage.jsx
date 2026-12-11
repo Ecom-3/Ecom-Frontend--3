@@ -1,11 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Box, Button, IconButton, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
 import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import PowerSettingsNewOutlinedIcon from '@mui/icons-material/PowerSettingsNewOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -26,12 +25,20 @@ export default function AdminCategoriesPage({ records = [], products = [], store
   const [location, setLocation] = useState('All Locations');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
+  const [productsCategory, setProductsCategory] = useState(null);
 
   const [grid, setGrid] = useState(false);
-  const pageSize = 6;
+  const pageSize = 8;
   const locations = useMemo(() => ['All Locations', ...new Set(stores.map((store) => store.location).filter(Boolean))], [stores]);
   const totalLocations = Math.max(0, locations.length - 1);
-  const categoryProducts = useCallback((category) => products.filter((product) => normalize(typeof product.category === 'object' ? product.category?.name : (product.categoryName || product.category)) === normalize(category.name)), [products]);
+  const categoryProducts = useCallback((category) => products.filter((product) => {
+    const productCategoryId = product.categoryId ?? product.category?.id;
+    if (category.id && productCategoryId != null) return String(productCategoryId) === String(category.id);
+    const productCategoryName = typeof product.category === 'object'
+      ? product.category?.name
+      : product.categoryName || product.category;
+    return normalize(productCategoryName) === normalize(category.name || category.title);
+  }), [products]);
   const productStores = useCallback((category) => {
     const productIds = new Set(categoryProducts(category).map((product) => String(product.id || product.productId)));
     return mappings.filter((mapping) => productIds.has(String(mapping.productId || mapping.product?.id)) && mapping.available !== false);
@@ -71,14 +78,14 @@ export default function AdminCategoriesPage({ records = [], products = [], store
         {onCreate&&<Button variant="contained" onClick={onCreate} sx={{ml:'auto',whiteSpace:'nowrap'}} startIcon={<CategoryOutlinedIcon/>}>Add Category</Button>}
         <Tooltip title={grid ? 'Show list' : 'Show grid'}><IconButton onClick={() => setGrid((value) => !value)} sx={{ color: '#075f43', bgcolor: grid ? '#087451' : '#edf7f2', '&:hover': { bgcolor: '#087451', color: '#fff' } }}>{grid ? <FormatListBulletedOutlinedIcon fontSize="small"/> : <GridViewOutlinedIcon fontSize="small"/>}</IconButton></Tooltip>
       </Box>
-      {grid ? <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 1 }}>{visible.map((record) => <Box key={record.id} sx={{ p: 1.2, border: '1px solid #e5ece8', borderRadius: 1.5 }}><SafeProductImage src={record.image || record.thumbnailUrl || categoryImageFor(record)} alt="" style={{ width: '100%', height: 100, objectFit: 'contain', background: '#f6f8f7', borderRadius: 7 }}/><Typography fontWeight={800} mt={.8}>{record.name}</Typography><Typography variant="caption">{categoryProducts(record).length} products</Typography><Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><IconButton size="small" onClick={() => onView(record)}><VisibilityOutlinedIcon fontSize="small"/></IconButton><IconButton size="small" onClick={() => onEdit(record)}><EditOutlinedIcon fontSize="small"/></IconButton></Box></Box>)}</Box> : <Box sx={{ overflowX: 'auto' }}>
+      {grid ? <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 1 }}>{visible.map((record) => <Box key={record.id} sx={{ p: 1.2, border: '1px solid #e5ece8', borderRadius: 1.5 }}><Box component="button" type="button" onClick={() => setProductsCategory(record)} aria-label={`Show products in ${record.name}`} sx={{ display: 'block', width: '100%', p: 0, border: 0, bgcolor: 'transparent', cursor: 'pointer', borderRadius: 1, '&:focus-visible': { outline: '2px solid #087451', outlineOffset: 2 } }}><SafeProductImage src={record.image || record.thumbnailUrl || categoryImageFor(record)} alt={`Products in ${record.name}`} style={{ width: '100%', height: 100, objectFit: 'contain', background: '#f6f8f7', borderRadius: 7 }}/></Box><Typography fontWeight={800} mt={.8}>{record.name}</Typography><Typography variant="caption">{categoryProducts(record).length} products</Typography><Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><IconButton size="small" onClick={() => onView(record)}><VisibilityOutlinedIcon fontSize="small"/></IconButton><IconButton size="small" onClick={() => onEdit(record)}><EditOutlinedIcon fontSize="small"/></IconButton></Box></Box>)}</Box> : <Box sx={{ overflowX: 'auto' }}>
         <Box component="table" className="admin-categories-table" sx={{ width: '100%', minWidth: 850, tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '0 3px', '& th': { p: .9, color: '#fff', textAlign: 'left', fontSize: 10, whiteSpace: 'nowrap', bgcolor: '#075b40' }, '& th:first-of-type': { borderRadius: '8px 0 0 8px' }, '& th:last-of-type': { borderRadius: '0 8px 8px 0' }, '& td': { px: .8, py: .55, borderBottom: '1px solid #edf1ef', fontSize: 10, lineHeight: 1.35, verticalAlign: 'middle' } }}>
           <Box component="thead"><Box component="tr">{['Category', 'Description', 'Actions'].map((heading) => <Box component="th" key={heading}>{heading}</Box>)}</Box></Box>
           <Box component="tbody">{visible.map((record) => {
             const active = normalize(record.status || 'Active') === 'active';
             return <Box component="tr" key={record.id} sx={{ '&:hover': { bgcolor: '#f7fbf9' } }}>
               
-              <Box component="td" sx={{ minWidth: 0 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: .9, minWidth: 0 }}><SafeProductImage src={record.image || record.thumbnailUrl || categoryImageFor(record)} alt="" style={{ width: 36, height: 32, objectFit: 'contain', borderRadius: 6, background: '#f5f7f6', flexShrink: 0 }}/><Tooltip title={record.name || 'Unnamed category'}><Typography fontSize={10} fontWeight={650} sx={{ minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{record.name || 'Unnamed category'}</Typography></Tooltip></Box></Box>
+              <Box component="td" sx={{ minWidth: 0 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: .9, minWidth: 0 }}><Box component="button" type="button" onClick={() => setProductsCategory(record)} aria-label={`Show products in ${record.name}`} sx={{ display: 'block', p: 0, border: 0, bgcolor: 'transparent', cursor: 'pointer', borderRadius: 1, '&:focus-visible': { outline: '2px solid #087451', outlineOffset: 2 } }}><SafeProductImage src={record.image || record.thumbnailUrl || categoryImageFor(record)} alt={`Products in ${record.name}`} style={{ width: 36, height: 32, objectFit: 'contain', borderRadius: 6, background: '#f5f7f6', flexShrink: 0 }}/></Box><Tooltip title={record.name || 'Unnamed category'}><Typography fontSize={10} fontWeight={650} sx={{ minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{record.name || 'Unnamed category'}</Typography></Tooltip></Box></Box>
               <Box component="td" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}><Tooltip title={record.description || '—'}><Typography fontSize={10} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{record.description || '—'}</Typography></Tooltip></Box>
               <Box component="td" sx={{ whiteSpace: 'nowrap' }}><Tooltip title="View category"><IconButton size="small" onClick={() => onView(record)}><VisibilityOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip>{onEdit&&<Tooltip title="Edit category"><IconButton size="small" onClick={() => onEdit(record)}><EditOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip>}{onToggle&&<Tooltip title={active ? 'Deactivate' : 'Activate'}><IconButton size="small" onClick={() => onToggle(record)} sx={{ color: '#087451' }}><PowerSettingsNewOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip>}{onDelete&&<Tooltip title="Delete category"><IconButton size="small" onClick={() => onDelete(record)} sx={{ color: '#bd3438', bgcolor: '#fff0f0' }}><DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }}/></IconButton></Tooltip>}</Box>
             </Box>;
@@ -87,6 +94,21 @@ export default function AdminCategoriesPage({ records = [], products = [], store
       </Box>}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1, px: .3 }}><Typography variant="caption" color="text.secondary">Showing {filtered.length ? (safePage - 1) * pageSize + 1 : 0}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length} categories</Typography><Box sx={{ display: 'flex', alignItems: 'center' }}><IconButton size="small" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><KeyboardArrowLeftOutlinedIcon/></IconButton><Button size="small" sx={{ minWidth: 28, bgcolor: '#087451', color: '#fff' }}>{safePage}</Button><IconButton size="small" disabled={safePage >= pages} onClick={() => setPage((value) => Math.min(pages, value + 1))}><KeyboardArrowRightOutlinedIcon/></IconButton></Box></Box>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: .7, mt: .4 }}>{onExport&&<Button onClick={onExport}>Export</Button>}</Box>
+      <Dialog open={Boolean(productsCategory)} onClose={() => setProductsCategory(null)} fullWidth maxWidth="md">
+        <DialogTitle>Products in {productsCategory?.name}</DialogTitle>
+        <DialogContent dividers>
+          <Box sx={{ display: 'grid', gap: 1 }}>
+            {productsCategory && categoryProducts(productsCategory).length > 0
+              ? categoryProducts(productsCategory).map((product) => <Box key={product.id || product.productId || product.sku} sx={{ display: 'grid', gridTemplateColumns: '56px minmax(0,1fr) auto', alignItems: 'center', gap: 1.25, p: 1, border: '1px solid #e5ece8', borderRadius: 1.5 }}>
+                  <SafeProductImage src={product.image || product.thumbnailUrl || product.images?.[0]?.url} alt={product.name || product.title || 'Product'} style={{ width: 52, height: 52, objectFit: 'contain', background: '#f6f8f7', borderRadius: 7}}/>
+                  <Box sx={{ minWidth: 0 }}><Typography fontWeight={750} noWrap>{product.name || product.title || 'Product'}</Typography><Typography variant="caption" color="text.secondary">SKU: {product.sku || '—'}</Typography></Box>
+                  <Typography variant="body2" color="text.secondary">{product.status || 'Active'}</Typography>
+                </Box>)
+              : <Typography color="text.secondary" py={2}>No products are assigned to this category yet.</Typography>}
+          </Box>
+        </DialogContent>
+        <DialogActions><Button onClick={() => setProductsCategory(null)}>Close</Button></DialogActions>
+      </Dialog>
     </Box>
   </Box>;
 }

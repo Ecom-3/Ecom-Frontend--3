@@ -15,8 +15,8 @@ const notificationFor = async (order, type, subject, message) => {
     subject,
     message,
   };
-  const notification = await createNotification(payload);
-  await sendNotification(notification.id);
+  const notification = await createNotification(payload, { timeoutMs: 5000 });
+  await sendNotification(notification.id, {}, { timeoutMs: 5000 });
 };
 
 const getShippingAddressId = (order) =>
@@ -36,7 +36,7 @@ const getOrCreateFulfillment = async (order) => {
       shippingAddressId,
       fulfillmentType: fulfillmentTypeForOrder(order),
     });
-    await notificationFor(order, 'FULFILLMENT_CREATED', `Fulfillment created for ${order.orderNumber || order.id}`, 'Your order is now in fulfillment.');
+    await notificationFor(order, 'FULFILLMENT_CREATED', `Fulfillment created for ${order.orderNumber || order.id}`, 'Your order is now in fulfillment.').catch(() => {});
     return fulfillment;
   }
 };
@@ -56,7 +56,7 @@ const getOrCreateShipment = async (order) => {
     if (!isFulfillmentNotFound(error)) throw error;
     const fulfillment = await progressFulfillmentToReady(order);
     const shipment = await createShipment(shipmentRequest(order, fulfillment));
-    await notificationFor(order, 'SHIPMENT_CREATED', `Shipment created for ${order.orderNumber || order.id}`, `Tracking number ${shipment.trackingNumber} has been created.`);
+    await notificationFor(order, 'SHIPMENT_CREATED', `Shipment created for ${order.orderNumber || order.id}`, `Tracking number ${shipment.trackingNumber} has been created.`).catch(() => {});
     return shipment;
   }
 };

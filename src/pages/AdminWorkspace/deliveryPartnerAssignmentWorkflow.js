@@ -4,6 +4,7 @@ export const assignDeliveryPartnerForShipment = async ({
   partner,
   assignShipmentDeliveryPartner,
   addTrackingEvent,
+  updateOrderStatus,
 }) => {
   const assignment = await assignShipmentDeliveryPartner(shipment.id, {
     deliveryPartnerId: String(partner.id),
@@ -21,6 +22,9 @@ export const assignDeliveryPartnerForShipment = async ({
       description: `Delivery retry: reassigned to ${partner.name}.`,
       eventTime: new Date().toISOString(),
     }).catch(() => {});
+  }
+  if (String(order.status || '').toUpperCase() === 'CONFIRMED' && updateOrderStatus) {
+    await updateOrderStatus(order.backendOrderId || order.id, 'ASSIGNED');
   }
   return assignment;
 };

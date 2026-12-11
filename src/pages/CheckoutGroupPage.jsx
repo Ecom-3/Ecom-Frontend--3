@@ -81,7 +81,7 @@ export default function CheckoutGroupPage() {
     clearedCompletedGroup.current = group.id;
     clearCartAfterCheckout();
   }, [group?.id, group?.state, clearCartAfterCheckout]);
-  return <Box component="main" sx={{ width: '100%', height: '100vh', height: '100dvh', minHeight: 0, boxSizing: 'border-box', overflowY: 'auto', overscrollBehaviorY: 'contain', WebkitOverflowScrolling: 'touch', border: '2px solid #087454', borderTopWidth: 6, bgcolor: '#f3f7f5', px: { xs: 2, md: 5 }, py: 2, color: '#173b2e' }}>
+  return <Box component="main" sx={{ width: '100%', height: '100dvh', minHeight: 0, boxSizing: 'border-box', overflowY: 'auto', overscrollBehaviorY: 'contain', WebkitOverflowScrolling: 'touch', border: '2px solid #087454', borderTopWidth: 6, bgcolor: '#f3f7f5', px: { xs: 2, md: 5 }, py: 2, color: '#173b2e' }}>
     <Box sx={{ width: '100%', mx: 'auto' }}>
     <Button startIcon={<ArrowBackIcon />} sx={{ color: '#087454', textTransform: 'none' }} onClick={() => navigate('/orders')}>Orders</Button>
     {!user?.id ? <Button onClick={() => navigate('/login')}>Sign In</Button> : group?.id === groupId && group?.customerId === user.id

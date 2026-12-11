@@ -55,7 +55,7 @@ export default function AdminDashboardPage({ user, orders = [], products = [], i
     return [...byDate.entries()].map(([date, total]) => ({ date, total })).slice(-12);
   }, [rangeOrders, orderTotal]);
   const lowStock = useMemo(() => getLowStockInventory(inventory).slice(0, 5), [inventory]);
-  const locationCount = new Set([...locations, ...stores.map((store) => store.location)].map((value) => typeof value === 'string' ? value.trim().toLowerCase() : String(value?.name || '').trim().toLowerCase()).filter(Boolean)).size;
+  const locationCount = locations == null ? '—' : new Set(locations.map((value) => typeof value === 'string' ? value.trim().toLowerCase() : String(value?.id || value?.name || '').trim().toLowerCase()).filter(Boolean)).size;
   const storeWithMapPoint = stores.find((store) => Number.isFinite(Number(store.latitude)) && Number.isFinite(Number(store.longitude)));
   const mapUrl = storeWithMapPoint ? openStreetMapEmbedUrl({ lat: Number(storeWithMapPoint.latitude), lng: Number(storeWithMapPoint.longitude) }) : '';
   const recentOrders = [...rangeOrders].sort((a, b) => (asDate(b)?.getTime() || 0) - (asDate(a)?.getTime() || 0)).slice(0, 5);

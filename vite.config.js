@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
 
   server: {
     host: '0.0.0.0',
-    port: 55173,
+    port: 55174,
     strictPort: true,
 
     proxy: createServiceProxy(BACKEND_URL),

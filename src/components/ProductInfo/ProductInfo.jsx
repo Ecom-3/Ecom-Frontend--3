@@ -161,12 +161,9 @@ const ProductInfo = () => {
   const currentProductIdentity = productIdentity({ ...product, productId: targetId });
   useEffect(() => {
     const storeId = product.storeId;
-    if (!storeId) {
-      setSameStoreProductResult({ storeId: '', items: [] });
-      return undefined;
-    }
+    if (!storeId) return undefined;
+    const resultScope = `${storeId}:${currentProductIdentity}`;
     let ignore = false;
-    setSameStoreProductResult({ storeId, items: null });
     getPublicStoreProducts(storeId, { status: 'ACTIVE', page: 0, size: 200, sort: 'name,asc' }).then(async (response) => {
       const mappings = adaptStoreProductList(response || []).map((item) => ({ ...item, storeId: item.storeId || storeId }));
       const enriched = await Promise.all(mappings.map(async (mapping) => {
@@ -197,16 +194,17 @@ const ProductInfo = () => {
             ...(priceOverride !== null && priceOverride !== undefined ? { price: priceOverride } : {}),
           };
         });
-      setSameStoreProductResult({ storeId, items: [...new Map(items.map((item) => [productIdentity(item), item])).values()] });
+      setSameStoreProductResult({ storeId, scope: resultScope, items: [...new Map(items.map((item) => [productIdentity(item), item])).values()] });
     }).catch(() => {
-      if (!ignore) setSameStoreProductResult({ storeId, items: [] });
+      if (!ignore) setSameStoreProductResult({ storeId, scope: resultScope, items: [] });
     });
     return () => { ignore = true; };
   }, [product.storeId, product.storeName, currentProductIdentity, catalogStores]);
-  const sameStoreProducts = product.storeId && sameStoreProductResult?.storeId === product.storeId && Array.isArray(sameStoreProductResult?.items)
+  const sameStoreResultScope = `${product.storeId}:${currentProductIdentity}`;
+  const sameStoreProducts = product.storeId && sameStoreProductResult?.scope === sameStoreResultScope && Array.isArray(sameStoreProductResult?.items)
     ? sameStoreProductResult.items
     : [];
-  const sameStoreProductsLoading = Boolean(product.storeId && (sameStoreProductResult?.storeId !== product.storeId || !Array.isArray(sameStoreProductResult?.items)));
+  const sameStoreProductsLoading = Boolean(product.storeId && (sameStoreProductResult?.scope !== sameStoreResultScope || !Array.isArray(sameStoreProductResult?.items)));
   const productImages = [product.image, ...(product.gallery || [])].filter((image, index, values) => image && values.indexOf(image) === index);
   const otherAvailableStoreNames = [...new Set(availableStores.map((item) => item.storeName || item.store || item.storeId).filter((name) => name && name !== product.storeName))];
   const selectedImageIndex = Math.min(imageIndex, Math.max(0, productImages.length - 1));

@@ -110,20 +110,34 @@ const Home = () => {
   const selectedCategoryData = catalogCategories.find((item) =>
     item.name === selectedCategory || item.title === selectedCategory || item.id === selectedCategory || item.slug === selectedCategory
   );
-  const categoryRequestKey = `${selectedCategoryData?.id || ''}:${homeSearchQuery.trim()}`;
+  const normalizeCategoryText = (value) => String(value || '').trim().toLocaleLowerCase().replace(/[-_]+/g, ' ');
+  const categorySearchLabel = selectedCategoryData?.name || selectedCategoryData?.title || selectedCategoryData?.slug || selectedCategory;
+  const typedHomeSearchQuery = homeSearchQuery.trim();
+  // A category selection can arrive from category cards as well as the nav.
+  // If the search box still contains that category's label, don't send it as
+  // a product-name search (which would filter out every product in the category).
+  const effectiveHomeSearchQuery = selectedCategory && selectedCategory !== 'All'
+    && normalizeCategoryText(typedHomeSearchQuery) === normalizeCategoryText(categorySearchLabel)
+    ? ''
+    : typedHomeSearchQuery;
+  const categoryRequestKey = `${selectedCategoryData?.id || ''}:${effectiveHomeSearchQuery}`;
+
+  useEffect(() => {
+    if (effectiveHomeSearchQuery === '' && typedHomeSearchQuery) setHomeSearchQuery('');
+  }, [effectiveHomeSearchQuery, typedHomeSearchQuery, setHomeSearchQuery]);
 
   useEffect(() => {
     const category = catalogCategories.find((item) =>
       item.name === selectedCategory || item.title === selectedCategory || item.id === selectedCategory || item.slug === selectedCategory
     );
-    const shouldFetch = Boolean((selectedCategory && selectedCategory !== 'All') || homeSearchQuery.trim());
+    const shouldFetch = Boolean((selectedCategory && selectedCategory !== 'All') || effectiveHomeSearchQuery);
     if (!shouldFetch) {
       const timer = window.setTimeout(() => { setFilteredCatalogResult({ key: '', products: [] }); setFilterLoading(false); }, 0);
       return () => window.clearTimeout(timer);
     }
     let ignore = false;
     const loadingTimer = window.setTimeout(() => setFilterLoading(true), 0);
-    const query = homeSearchQuery.trim();
+    const query = effectiveHomeSearchQuery;
     const params = { status: 'ACTIVE', search: query || undefined, q: query || undefined };
     const controller = new AbortController();
     const requestTimer = window.setTimeout(() => {
@@ -150,7 +164,7 @@ const Home = () => {
       window.clearTimeout(requestTimer);
       controller.abort();
     };
-  }, [selectedCategory, homeSearchQuery, catalogCategories]);
+  }, [selectedCategory, effectiveHomeSearchQuery, catalogCategories]);
 
   const inferSubcategory = (item) => {
     const rawSubcategory = item.subcategory || item.subCategory || item.subcategoryName || item.subCategoryName;
@@ -282,7 +296,7 @@ const Home = () => {
   })).filter((category) => category.products.length > 0);
 
   const getCategoryItems = () => {
-    if (collection && selectedCategory === 'All' && !homeSearchQuery.trim()) {
+    if (collection && selectedCategory === 'All' && !effectiveHomeSearchQuery) {
       return collection === 'nearby' ? uniqueByProduct(nearbyProducts)
         : collection === 'recommended' ? uniqueByProduct(availableProductPool)
         : collection === 'Traditional Pickles' || collection === 'Premium Dry Fruits'
@@ -303,10 +317,10 @@ const Home = () => {
       })
       : null;
 
-    if (homeSearchQuery && homeSearchQuery.trim()) {
+    if (effectiveHomeSearchQuery) {
       const searchPool = baseCategoryPool || catalogApiProducts;
       return filterAndSortProducts(searchPool, {
-        query: homeSearchQuery, nameOnly: true, category: searchCategory, maxPrice: searchPrice,
+        query: effectiveHomeSearchQuery, nameOnly: true, category: searchCategory, maxPrice: searchPrice,
         rating: searchRating, availability: searchAvailability, sort: searchSort,
       });
     }
@@ -349,7 +363,7 @@ const Home = () => {
           activeCategoryProducts.length > 0 ? (
             <Box style={{ padding: '16px 4vw' }}>
               <Typography variant="h6" style={{ fontWeight: 700, marginBottom: '16px', color: '#1e293b' }}>
-                {homeSearchQuery ? `Results for "${homeSearchQuery}"` : `${collection || selectedCategory} Products`} ({activeCategoryProducts.length})
+                {effectiveHomeSearchQuery ? `Results for "${effectiveHomeSearchQuery}"` : `${collection || selectedCategory} Products`} ({activeCategoryProducts.length})
               </Typography>
 
               <Box style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
@@ -366,9 +380,9 @@ const Home = () => {
                   {t('noProducts')}
                 </Typography>
                 <Typography className="no-products-subtitle">
-                  We couldn't find any products matching "{homeSearchQuery || selectedCategory}".
+                  We couldn't find any products matching "{effectiveHomeSearchQuery || selectedCategory}".
                 </Typography>
-                {homeSearchQuery && <Button sx={{ mt:2 }} variant="outlined" onClick={resetSearchFilters}>Clear All Filters</Button>}
+                {effectiveHomeSearchQuery && <Button sx={{ mt:2 }} variant="outlined" onClick={resetSearchFilters}>Clear All Filters</Button>}
               </Box>
             </Box>
           )
@@ -377,7 +391,7 @@ const Home = () => {
             {activeBanners.length > 0 && <CampaignCarousel banners={activeBanners} onNavigate={navigate}/>}
 
             <ProductSection title={t('shopCategories')} hasViewAll={false}>
-              {sharedCategories.map((cat) => <CategoryCircle key={cat.id} title={cat.name} image={cat.image} onClick={() => setSelectedCategory(cat.name)} />)}
+              {sharedCategories.map((cat) => <CategoryCircle key={cat.id} title={cat.name} image={cat.image} onClick={() => { setHomeSearchQuery(''); setSelectedCategory(cat.name); }} />)}
             </ProductSection>
 
             {merchProducts('featured').length > 0 && <ProductSection title={t('featured')} onViewAll={() => setCollection('featured')}>

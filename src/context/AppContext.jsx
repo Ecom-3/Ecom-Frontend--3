@@ -38,8 +38,17 @@ const tokenCustomerId = () => {
   try {
     const token = sessionStorage.getItem('authToken') || '';
     const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return payload.customerId || null;
+    return String(payload.accountType || '').toLowerCase() === 'customer' ? payload.customerId || null : null;
   } catch { return null; }
+};
+
+const tokenRole = () => {
+  try {
+    const token = sessionStorage.getItem('authToken') || '';
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    const rawRole = payload.role || payload.userRole || payload.roles?.[0] || payload.authorities?.[0] || '';
+    return String(rawRole).replace(/^ROLE_/i, '').toLowerCase().replace(/_/g, '-');
+  } catch { return ''; }
 };
 
 const initialGuestList = (kind) => {
@@ -344,10 +353,14 @@ export const AppProvider = ({ children }) => {
     const token = sessionToken;
     if (!isLoggedIn || !token) return undefined;
     const customerId = tokenCustomerId();
-    const request = customerId ? customerAuthService.me() : orgAccessService.me();
+    const role = tokenRole();
+    const request = customerId || role === 'customer'
+      ? customerAuthService.me()
+      : orgAccessService.me();
     request.then((account) => {
       if (!active) return;
-      setUser({ ...account, id: customerId || account.id, role: customerId ? 'customer' : account.role });
+      const restoredRole = customerId ? 'customer' : account.role;
+      setUser({ ...account, id: customerId || account.id, role: restoredRole });
       setAuthReady(true);
     }).catch((error) => {
       if (!active) return;

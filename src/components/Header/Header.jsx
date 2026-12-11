@@ -37,7 +37,6 @@ const Header = () => {
   const deliveryLabel = selectedLocationLabel || t('selectDeliveryLocation');
   useEffect(() => {
     if (!isLoggedIn || !user?.id) {
-      setUnreadNotificationCount(0);
       return undefined;
     }
     let active = true;
@@ -48,9 +47,10 @@ const Header = () => {
       } catch { if (active) setUnreadNotificationCount(0); }
     };
     loadUnread();
+    window.addEventListener('customer-notifications-read',loadUnread);
     const timer = window.setInterval(loadUnread, 60000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [isLoggedIn, user?.id]);
+    return () => { active = false; window.removeEventListener('customer-notifications-read',loadUnread); window.clearInterval(timer); };
+  }, [isLoggedIn, user?.id, pathname]);
   const productSuggestions = useMemo(() => {
     const query = homeSearchQuery.trim().toLocaleLowerCase();
     if (query.length < 2) return [];
@@ -87,10 +87,9 @@ const Header = () => {
     return () => document.removeEventListener('mousedown', closeSuggestionsOutsideSearch);
   }, []);
 
-  useEffect(() => setActiveSuggestion(-1), [homeSearchQuery]);
-
   const selectSuggestion = (product) => {
     setHomeSearchQuery(product.title);
+    setActiveSuggestion(-1);
     setSelectedProduct(product);
     setSuggestionsOpen(false);
     navigate(`/product-info/${encodeURIComponent(product.productId || product.id)}`, { state: { product } });
@@ -155,14 +154,14 @@ const Header = () => {
             placeholder={locale.language === 'English' ? animatedPlaceholder : t('search')}
             className="search-input"
             value={homeSearchQuery}
-            onChange={(e) => { setHomeSearchQuery(e.target.value); setSuggestionsOpen(true); }}
+            onChange={(e) => { setHomeSearchQuery(e.target.value); setActiveSuggestion(-1); setSuggestionsOpen(true); }}
             onFocus={() => setSuggestionsOpen(true)}
             onKeyDown={handleSearchKeyDown}
             inputProps={{ role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': suggestionsOpen && productSuggestions.length > 0, 'aria-controls': 'header-product-suggestions' }}
           />
           {homeSearchQuery ? (
             <CloseIcon
-              onClick={(event) => { event.stopPropagation(); setHomeSearchQuery(''); searchInputRef.current?.focus(); }}
+              onClick={(event) => { event.stopPropagation(); setHomeSearchQuery(''); setActiveSuggestion(-1); searchInputRef.current?.focus(); }}
               style={{ color: '#64748b', fontSize: 18, cursor: 'pointer', marginLeft: 4 }}
             />
           ) : (
