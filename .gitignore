@@ -10,8 +10,9 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Local-only environment overrides and backups; normal .env files may be committed.
 *.local
-.env
+.env.local-backup
 server/data/*.json
 
 # Editor directories and files
@@ -29,6 +30,7 @@ server/data/*.json
 
 # Logs and temporary files
 *.log
+.env.local-backup
 *.tmp
 *.swp
 *.swo
@@ -41,4 +43,3 @@ node_modules/
 /coverage/
 .scannerwork/
 *.log
-.env.development.local
