@@ -1,15 +1,17 @@
 ﻿import { useContext, useEffect, useState } from 'react';
-import { Alert, Box, Typography, Button, IconButton, Chip } from '@mui/material';
+import { Alert, Box, Typography, Button, IconButton, Chip, Snackbar } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
+import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import ProductCard from '../../components/ProductCard/ProductCard';
 import { AppContext } from '../../context/AppContext';
 import pickleJarImg from '../../assets/images/pickel-removebg-preview.png';
 import SafeProductImage from '../../components/SafeProductImage/SafeProductImage';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import './CartPage.css';
 import { hasCompleteProfile } from '../../utils/profileCompletion';
 import { buildCartDeliveryLines } from '../../services/cartDeliveryLines';
@@ -20,11 +22,15 @@ const COMPLETED_CHECKOUT_RETURN_KEY = 'freshcart.completedCheckoutReturnToCart';
 
 const CartPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { cartItems, updateQuantity, removeFromCart, clearCart, saveItemForLater, savedForLater, restoreSavedItem, removeSavedForLater, formatCurrency, cartTotal, cartLoading, cartError, cartUnavailable, isLoggedIn, user, addresses, catalogProducts, catalogItemKey, deliveryMode, setDeliveryMode, selectedLocation } = useContext(AppContext);
   const [deliveryLines, setDeliveryLines] = useState([]);
   const [deliveryError, setDeliveryError] = useState('');
   const [offerCode] = useState(() => peekPendingCouponCode());
   const [couponResult, setCouponResult] = useState(null);
+  const [checkoutPaymentMessage, setCheckoutPaymentMessage] = useState(location.state?.checkoutPaymentMessage || '');
+  const [showCheckoutPaymentToast, setShowCheckoutPaymentToast] = useState(Boolean(location.state?.checkoutPaymentMessage));
+  const checkoutPaymentFailed = /failed/i.test(checkoutPaymentMessage);
   const goToCheckout = () => {
     sessionStorage.removeItem(COMPLETED_CHECKOUT_RETURN_KEY);
     if (undeliverableStoreGroups.length) return;
@@ -139,39 +145,47 @@ const CartPage = () => {
   );
 
   return (
-    <Box className="cart-page-wrapper">
+    <Box className={`cart-page-wrapper${cartItems.length === 0 ? ' is-empty' : ''}`}>
+      <Snackbar open={showCheckoutPaymentToast} autoHideDuration={8000} anchorOrigin={{ vertical: 'top', horizontal: 'center' }} onClose={() => setShowCheckoutPaymentToast(false)}>
+        <Alert severity={checkoutPaymentFailed ? 'error' : 'warning'} variant="filled" onClose={() => setShowCheckoutPaymentToast(false)} sx={{ width: '100%', boxShadow: 4 }}>
+          <strong>{checkoutPaymentFailed ? 'Payment failed' : 'Payment cancelled'}</strong>{' '}{checkoutPaymentMessage}
+        </Alert>
+      </Snackbar>
       {/* Header Bar matching screenshot */}
       <Box className="cart-page-header">
         <Box className="cart-breadcrumb"><button type="button" onClick={() => navigate('/home')}>Home</button><span>›</span><strong>Cart</strong></Box>
-        <Box className="cart-checkout-progress" aria-label="Checkout progress">
+        {cartItems.length > 0 && <Box className="cart-checkout-progress" aria-label="Checkout progress">
           <Box className="cart-progress-step active"><span>1</span><b>Cart</b></Box><i />
           <Box className="cart-progress-step"><span>2</span><b>Checkout</b></Box><i />
           <Box className="cart-progress-step"><span>3</span><b>Payment</b></Box><i />
           <Box className="cart-progress-step"><span>4</span><b>Confirmation</b></Box>
-        </Box>
+        </Box>}
         <Box className="cart-header-actions">
-          <Box sx={{ display:'flex', gap:1 }}><Button size="small" variant={deliveryMode === 'delivery' ? 'contained' : 'outlined'} onClick={() => setDeliveryMode('delivery')}>Delivery</Button>{!hasGlobalCart && <Button size="small" variant={deliveryMode === 'pickup' ? 'contained' : 'outlined'} onClick={() => setDeliveryMode('pickup')}>Pick-up</Button>}</Box>
+          {cartItems.length > 0 && <Box sx={{ display:'flex', gap:1 }}><Button size="small" variant={deliveryMode === 'delivery' ? 'contained' : 'outlined'} onClick={() => setDeliveryMode('delivery')}>Delivery</Button>{!hasGlobalCart && <Button size="small" variant={deliveryMode === 'pickup' ? 'contained' : 'outlined'} onClick={() => setDeliveryMode('pickup')}>Pick-up</Button>}</Box>}
           <IconButton onClick={() => navigate('/search')} aria-label="Search products"><SearchIcon /></IconButton>
         </Box>
       </Box>
 
       {/* Main Scroll Content */}
       <Box className="cart-page-scroll">
+        {checkoutPaymentMessage && <Alert severity={checkoutPaymentFailed ? 'error' : 'warning'} onClose={() => setCheckoutPaymentMessage('')}><strong>{checkoutPaymentFailed ? 'Payment failed: ' : 'Payment cancelled: '}</strong>{checkoutPaymentMessage}</Alert>}
         {cartLoading && <Typography role="status" sx={{ p: 2 }}>Updating cart...</Typography>}
         {cartError && <Typography role="alert" color={cartUnavailable ? 'error' : 'text.secondary'} sx={{ p: 2 }}>{cartError}</Typography>}
         {cartItems.length === 0 ? (
           <>
             <Box className="empty-cart-page">
-              <Typography variant="h6" color="textSecondary">
-                Your cart is empty
-              </Typography>
-              <Button
-                variant="contained"
-                className="shop-now-btn"
-                onClick={() => navigate('/home')}
-              >
-                Shop Now
-              </Button>
+              <Box className="empty-cart-card">
+                <Box className="empty-cart-icon" aria-hidden="true">
+                  <ShoppingCartOutlinedIcon />
+                </Box>
+                <Box className="empty-cart-copy">
+                  <Typography component="h1" variant="h4">Your cart is empty</Typography>
+                  <Typography className="empty-cart-description">Choose your favorites and start your order.</Typography>
+                  <Box className="empty-cart-actions">
+                    <Button variant="contained" className="shop-now-btn" endIcon={<ArrowForwardRoundedIcon />} onClick={() => navigate('/home')}>Start shopping</Button>
+                  </Box>
+                </Box>
+              </Box>
             </Box>
             {savedForLaterSection}
           </>

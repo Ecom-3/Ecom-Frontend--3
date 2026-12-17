@@ -1,5 +1,5 @@
 import { useRef, useState, useContext, useEffect } from 'react';
-import { Box, Typography, Button, Divider, TextField } from '@mui/material';
+import { Box, Typography, Button, Divider } from '@mui/material';
 import Header from '../../components/Header/Header';
 import BottomNav from '../../components/BottomNav/BottomNav';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -13,7 +13,6 @@ import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNone
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import FavoriteBorderOutlinedIcon from '@mui/icons-material/FavoriteBorderOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
-import CameraAltOutlinedIcon from '@mui/icons-material/CameraAltOutlined';
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined';
 import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
@@ -30,7 +29,6 @@ import './Profile.css';
 import './ProfileReference.css';
 import { formatIndianMobile, isValidIndianMobile } from '../../utils/phoneValidation';
 import { validRegistrationName } from '../../utils/registrationValidation';
-import { isValidImageUrl, normalizeImageUrl } from '../../utils/imageUrl.js';
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -66,7 +64,6 @@ const Profile = () => {
   };
 
   const [feedback, setFeedback] = useState('');
-  const [photoUrl, setPhotoUrl] = useState(user?.photo || '');
   const [nameError, setNameError] = useState('');
   const addAddressState = () => ({
     returnTo: location.state?.returnTo || '/profile',
@@ -141,16 +138,7 @@ const Profile = () => {
     navigate('/intro');
   };
 
-  const handlePhotoSave = async () => {
-    const normalized = normalizeImageUrl(photoUrl);
-    if (!normalized || !isValidImageUrl(normalized)) return setFeedback('Enter a valid image URL. Google Drive images must be shared with anyone who has the link.');
-    try {
-      const updatedUser = await customerProfileService.save({ name: user?.name, phone: user?.phone, email: user?.email, gender: user?.gender, dateOfBirth: user?.dateOfBirth, photo: normalized });
-      setUser((current) => ({ ...current, ...updatedUser }));
-      setPhotoUrl(normalized);
-      setFeedback('Profile photo updated successfully.');
-    } catch (error) { setFeedback(error.message); }
-  };
+  const profileInitial = (profileData.name || user?.name || 'U').trim().charAt(0).toUpperCase() || 'U';
 
   return (
     <Box className="profile-wrapper">
@@ -162,7 +150,7 @@ const Profile = () => {
           {/* LEFT SIDEBAR */}
           <Box className="profile-sidebar">
             <Box className="user-summary-card">
-              <Box className="user-avatar-placeholder">{user?.photo ? <img src={user.photo} alt={`${profileData.name} profile`} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : <PersonOutlineOutlinedIcon />}</Box>
+              <Box className="user-avatar-placeholder" aria-label={`${profileData.name || user?.name || 'User'} profile`}>{profileInitial}</Box>
               <Box className="user-summary-info">
                 <Typography className="user-name">{user?.name}</Typography>
                 <Typography className="user-phone">{user?.phone}</Typography>
@@ -251,10 +239,7 @@ const Profile = () => {
               
               <Box className="profile-info-grid">
                 <Box className="profile-photo-area">
-                  <Box className="large-avatar-placeholder">{user?.photo ? <img src={user.photo} alt={`${profileData.name} profile`} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : <CameraAltOutlinedIcon/>}</Box>
-                  {isEditing && <TextField size="small" label="Photo URL" placeholder="Paste a shareable image link" value={photoUrl} onChange={(event) => setPhotoUrl(event.target.value)} helperText="Anyone with the link must be able to view the image." sx={{ mt: 1 }} />}
-                  {isEditing && <Button variant="outlined" startIcon={<CameraAltOutlinedIcon />} className="change-photo-btn" onClick={handlePhotoSave}>Save Photo</Button>}
-                  {!isEditing && <Typography className="add-photo-caption">Add Photo</Typography>}
+                  <Box className="large-avatar-placeholder" aria-label={`${profileData.name || user?.name || 'User'} profile`}>{profileInitial}</Box>
                 </Box>
                 
                 <Box className="profile-details-area">

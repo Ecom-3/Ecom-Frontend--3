@@ -33,7 +33,7 @@ export const invoiceLines = (order = {}, payment = {}) => {
   lines.push(`TOTAL: Rs. ${Number(order.totalAmount ?? order.total ?? 0).toFixed(2)}`);
   const address = order.shippingAddress || order.addresses?.find((entry) => entry.addressType === 'SHIPPING');
   if (address) lines.push('', 'DELIVERY ADDRESS', ...wrap([address.recipientName, address.addressLine1, address.addressLine2, address.city, address.state, address.postalCode, address.country].filter(Boolean).join(', ')));
-  lines.push('', 'This is an order invoice. It is not a tax invoice or proof of payment.');
+  lines.push('', 'This is an order invoice, not a GST tax invoice. Payment status is shown above.');
   return lines;
 };
 

@@ -159,7 +159,8 @@ Exported names aid traceability; an export may be dormant or internal. Business 
 | [src/services/deliveryPartnerApi.js](../../src/services/deliveryPartnerApi.js) | `getDeliveryPartners`, `createDeliveryPartner`, `setDeliveryPartnerActive`, `getMyDeliveryProfile`, `updateMyDeliveryProfile`, `setMyAvailability`, `saveMyDeliveryLocation`, `getMyDeliveries`, `assignDatabasePartner`, `deliveryAction`, `requestDeliveryOtp` |
 | [src/services/demoDataBootstrap.js](../../src/services/demoDataBootstrap.js) | `bootstrapDemoData` |
 | [src/services/fulfillmentApi.js](../../src/services/fulfillmentApi.js) | `FULFILLMENT_STATUSES`, `FULFILLMENT_TYPES`, `SHIPMENT_STATUSES`, `isFulfillmentServiceUnavailable`, `isFulfillmentNotFound`, `createFulfillment`, `getFulfillmentById`, `getFulfillmentByOrderId`, `updateFulfillmentStatus`, `getShipmentByOrderId`, `createShipment`, `updateShipmentStatus`, `assignShipmentDeliveryPartner`, `markShipmentDelivered`, `getTrackingEvents`, `addTrackingEvent`, `normalizeFulfillment`, `normalizeShipment`, `normalizeTrackingEvent` |
-| [src/services/googleMapsService.js](../../src/services/googleMapsService.js) | `loadGoogleMaps`, `getBrowserLocation`, `normalizeGoogleResult`, `reverseGeocodeLocation`, `getCurrentDeliveryLocation`, `googleMapsConfigured` |
+| [src/services/deliveryLocationService.js](../../src/services/deliveryLocationService.js) | `getBrowserLocation`, `reverseGeocodeLocation`, `getCurrentDeliveryLocation` |
+| [src/services/openStreetMapService.js](../../src/services/openStreetMapService.js) | OpenStreetMap address search, reverse geocoding, and map links |
 | [src/services/inventoryAdapter.js](../../src/services/inventoryAdapter.js) | `adaptInventory`, `adaptInventoryList`, `adaptStockMovement`, `adaptStockMovementList`, `toInventoryCreatePayload`, `toInventoryUpdatePayload`, `toStockOperationPayload` |
 | [src/services/inventoryApi.js](../../src/services/inventoryApi.js) | `createInventory`, `updateInventory`, `getInventory`, `getInventories`, `getInventoryForItem`, `findInventoryForItem`, `increaseStock`, `decreaseStock`, `reserveStock`, `releaseStock`, `getStockMovements` |
 | [src/services/inventoryConfig.js](../../src/services/inventoryConfig.js) | `inventoryBaseUrl` |
@@ -216,7 +217,7 @@ Components may serve multiple routes or local/demo presentations. Do not treat e
 - [src/components/DemoOrderDetails.jsx](../../src/components/DemoOrderDetails.jsx)
 - [src/components/DemoTrackingMap.jsx](../../src/components/DemoTrackingMap.jsx)
 - [src/components/FulfillmentTrackingPanel/FulfillmentTrackingPanel.jsx](../../src/components/FulfillmentTrackingPanel/FulfillmentTrackingPanel.jsx)
-- [src/components/GoogleLocationPicker/GoogleLocationPicker.jsx](../../src/components/GoogleLocationPicker/GoogleLocationPicker.jsx)
+- [src/components/OpenStreetMapLocationPicker/OpenStreetMapLocationPicker.jsx](../../src/components/OpenStreetMapLocationPicker/OpenStreetMapLocationPicker.jsx)
 - [src/components/Header/Header.jsx](../../src/components/Header/Header.jsx)
 - [src/components/HeroBanner/HeroBanner.jsx](../../src/components/HeroBanner/HeroBanner.jsx)
 - [src/components/HomeHeaderBanner/HomeHeaderBanner.jsx](../../src/components/HomeHeaderBanner/HomeHeaderBanner.jsx)

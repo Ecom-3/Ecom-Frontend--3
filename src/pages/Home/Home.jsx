@@ -27,7 +27,7 @@ import { filterAndSortProducts, prepareBrowseProduct, parseDeliveryEstimate } fr
 import { useBrowseDeliveryQuotes } from '../../hooks/useBrowseDeliveryQuotes';
 import { useOrderableStores } from '../../hooks/useOrderableStores';
 import { getProductReviewsBatch } from '../../services/reviewApi';
-import { getCurrentDeliveryLocation } from '../../services/googleMapsService';
+import { getCurrentDeliveryLocation } from '../../services/deliveryLocationService.js';
 import './Home.css';
 import './HomeReference.css';
 

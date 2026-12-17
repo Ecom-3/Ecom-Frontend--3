@@ -2,7 +2,7 @@ import { serviceBaseUrl } from '../config/serviceRoutes.js';
 import { apiRequest } from './apiClient';
 
 export const PAYMENT_STATUSES = ['PENDING', 'SUCCESS', 'FAILED', 'REFUNDED'];
-export const PAYMENT_METHODS = ['DEMO_CARD', 'DEMO_UPI', 'DEMO_COD'];
+export const PAYMENT_METHODS = ['DEMO_CARD', 'DEMO_UPI', 'DEMO_COD', 'RAZORPAY'];
 
 const PAYMENT_BASE_URL = serviceBaseUrl('payment', import.meta.env);
 
@@ -32,6 +32,12 @@ export const normalizePayment = (payment = {}) => ({
 
 export const createPayment = async (data) =>
   request('/api/v1/payments', { method: 'POST', body: JSON.stringify(data) });
+
+export const verifyRazorpayPayment = async (orderId, response) =>
+  request(`/api/v1/payments/order/${encodeURIComponent(orderId)}/verify`, { method: 'POST', body: JSON.stringify(response) });
+
+export const cancelRazorpayCheckout = async (orderId) =>
+  request(`/api/v1/payments/order/${encodeURIComponent(orderId)}/cancel-checkout`, { method: 'POST' });
 
 export const getPayment = async (paymentId) =>
   request(`/api/v1/payments/${encodeURIComponent(paymentId)}`);

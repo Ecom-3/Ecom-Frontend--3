@@ -55,6 +55,9 @@ const performApiRequest = async (baseUrl, path, options = {}) => {
     const validation = payload?.fields ? Object.values(payload.fields).join(' ') : '';
     const accessMessage = (response.status === 401 || response.status === 403) && options.auth === false ? 'The authentication service rejected this request. Please try again shortly.' : response.status === 401 || response.status === 403 ? 'This account does not have permission for this action. Please sign in again.' : '';
     const serverMessage = validation || payload?.message || (typeof payload === 'string' ? payload : '') || payload?.error;
+    // Authentication endpoints often return a useful reason (for example,
+    // unverified email or unavailable account). Preserve it instead of masking
+    // it with the generic auth-service message.
     throw new ApiError(serverMessage || accessMessage || `Request failed (${response.status}).`, response.status, payload);
   }
   return payload;

@@ -1,6 +1,6 @@
 import { serviceBaseUrl } from '../config/serviceRoutes.js';
 import { apiRequest } from './apiClient.js';
-import { createOrderAttempt, retrySavedOrderAttempt } from '../utils/orderCreationAttempt.js';
+import { createOrderAttempt, retrySavedOrderAttempt, clearOrderAttempt } from '../utils/orderCreationAttempt.js';
 
 export const ORDER_STATUSES = ['CREATED', 'CONFIRMED', 'ASSIGNED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 export const PAYMENT_STATUSES = ['PENDING', 'SUCCESS', 'PAID', 'FAILED', 'REFUNDED'];
@@ -16,6 +16,8 @@ export const createOrder = async (data) => createOrderAttempt(data, (body, key) 
 
 export const retrySavedOrder = (customerId, storeId) => retrySavedOrderAttempt(customerId, storeId, (body, key) =>
   request('/api/v1/orders', { method: 'POST', body, headers: { 'Idempotency-Key': key } }));
+
+export { clearOrderAttempt };
 
 export const getOrders = async (params = {}) => {
   const search = new URLSearchParams();

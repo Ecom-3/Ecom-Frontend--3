@@ -4,7 +4,7 @@ import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import { AppContext } from '../../context/AppContext';
-import GoogleLocationPicker from '../GoogleLocationPicker/GoogleLocationPicker';
+import OpenStreetMapLocationPicker from '../OpenStreetMapLocationPicker/OpenStreetMapLocationPicker';
 
 import './LocationSelectionModal.css';
 
@@ -48,11 +48,11 @@ export default function LocationSelectionModal() {
       {error && <Alert severity="warning" sx={{ my: 1 }}>{error}</Alert>}
       <Box className="choose-location-layout">
         <Box className="choose-location-saved-panel" role="group" aria-label="Your saved addresses">
-          <Box className="choose-location-tabs"><Button startIcon={<LocationOnOutlinedIcon/>}>Saved Addresses</Button><Button startIcon={<HistoryOutlinedIcon/>} onClick={() => document.querySelector('.choose-location-map-panel .google-location-input')?.focus()}>Search Address</Button></Box>
+          <Box className="choose-location-tabs"><Button startIcon={<LocationOnOutlinedIcon/>}>Saved Addresses</Button><Button startIcon={<HistoryOutlinedIcon/>} onClick={() => document.querySelector('.choose-location-map-panel .osm-location-search input')?.focus()}>Search Address</Button></Box>
           <Box className="choose-location-saved"><Typography component="h3">Deliver to a saved address</Typography><Box className="choose-location-saved-list">{savedOptions.map((entry, index) => <Button key={entry.id || `${entry.address}-${index}`} fullWidth variant="outlined" className={selected?.address === entry.address ? 'selected' : ''} onClick={() => setSelected(entry)}>{entry.fromOrder ? <HistoryOutlinedIcon fontSize="small" /> : <LocationOnOutlinedIcon fontSize="small" />}<span className="choose-location-saved-text"><strong>{entry.type || 'Home'}</strong><span>{entry.address}</span></span><span className="choose-location-radio"/></Button>)}</Box>{!savedOptions.length && <Typography className="choose-location-empty">No saved addresses yet. Choose a location on the map.</Typography>}</Box>
           <Divider>OR</Divider><Button className="choose-location-add" variant="outlined" onClick={() => { sessionStorage.setItem('locationPickerManualOpen', 'true'); setShowLocationModal(false); window.location.assign('/address-form'); }}>＋ Add New Address</Button>
         </Box>
-        <Box className="choose-location-map-panel"><GoogleLocationPicker value={selected} onChange={setSelected} showConfirm={false} /></Box>
+        <Box className="choose-location-map-panel"><OpenStreetMapLocationPicker value={selected} onChange={setSelected} showConfirm={false} /></Box>
       </Box>
       <Button className="choose-location-confirm" fullWidth variant="contained" disabled={!selected} onClick={() => save(selected)}>Confirm Location</Button>
     </DialogContent>

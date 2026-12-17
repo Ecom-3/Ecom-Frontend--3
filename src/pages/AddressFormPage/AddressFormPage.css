@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   background-color: #ffffff;
   overflow: hidden;
   font-family: 'Poppins', sans-serif;
@@ -9,7 +11,9 @@
 }
 
 .form-page-header {
+  flex: 0 0 auto;
   height: 56px;
+  min-height: 56px;
   background-color: #075F40;
   display: flex;
   align-items: center;
@@ -26,9 +30,11 @@
 }
 
 .form-page-scroll {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 16px 16px 100px 16px;
+  overscroll-behavior-y: contain;
+  padding: 16px 16px 24px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -46,6 +52,11 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
 }
 
+.loc-card-left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .loc-main-name {
   font-weight: 800 !important;
   font-size: 0.95rem !important;
@@ -59,6 +70,10 @@
 }
 
 .change-loc-btn {
+  flex: 0 0 auto;
+  min-width: 140px !important;
+  max-width: 170px;
+  white-space: normal !important;
   border: 1px solid #cbd5e1 !important;
   color: #334155 !important;
   font-size: 0.84rem !important;
@@ -170,11 +185,9 @@
 
 /* Footer Sticky Button */
 .form-sticky-footer {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 12px 16px;
+  position: relative;
+  flex: 0 0 auto;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background-color: #ffffff;
   border-top: 1px solid #e2e8f0;
   z-index: 20;
@@ -245,8 +258,8 @@
 }
 
 @media (max-width: 560px) {
-  .form-page-scroll { padding: 12px 12px 96px; gap: 14px; }
+  .form-page-scroll { padding: 12px 12px 20px; gap: 14px; }
   .loc-summary-card { align-items: flex-start; flex-direction: column; gap: 10px; }
-  .change-loc-btn { align-self: stretch; }
+  .change-loc-btn { align-self: stretch; max-width: none; }
   .address-location-options { grid-template-columns: 1fr; }
 }

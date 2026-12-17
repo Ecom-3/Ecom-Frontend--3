@@ -45,8 +45,24 @@
   font-size: 0.82rem !important;
 }
 
-.notification-error {
-  color: #b91c1c;
+.notification-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid #cde7d9;
+  border-radius: 8px;
+  background: #f2fbf6;
+  color: #315b47;
+  font-size: 0.82rem;
+}
+
+.notification-unavailable .MuiButton-root {
+  color: #075f40;
+  text-transform: none;
+  font-weight: 700;
 }
 
 .notification-empty {

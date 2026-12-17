@@ -37,6 +37,14 @@ const OrderDetailViewPage = () => {
   const location = useLocation();
   const { orderId: routeOrderId } = useParams();
   const { addToCart, catalogProducts, formatCurrency, formatDateTime, user } = useContext(AppContext);
+  const requestedOrderId = routeOrderId || location.state?.orderId || location.state?.order?.id;
+  const [openReceiptOnLoad, setOpenReceiptOnLoad] = useState(() => {
+    if (location.state?.openInvoice) return true;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('ahaara.paymentReceiptOrder') || 'null');
+      return Boolean(saved?.orderId && saved.orderId === requestedOrderId);
+    } catch { return false; }
+  });
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(Boolean(routeOrderId || location.state?.orderId || location.state?.order?.id));
   const [error, setError] = useState('');
@@ -46,7 +54,6 @@ const OrderDetailViewPage = () => {
   const [payment, setPayment] = useState(null);
   const [paymentError, setPaymentError] = useState('');
   const [dismissedReviewOrderId, setDismissedReviewOrderId] = useState(null);
-  const requestedOrderId = routeOrderId || location.state?.orderId || location.state?.order?.id;
   const fulfillmentTracking = useFulfillmentTracking(order?.id || requestedOrderId, order);
   const deliveryCompleted = ['DELIVERED', 'Delivered'].includes(order?.status)
     || ['DELIVERED', 'Delivered'].includes(fulfillmentTracking.shipment?.status)
@@ -122,6 +129,16 @@ const OrderDetailViewPage = () => {
 
   const dismissReviewPrompt = () => {
     setDismissedReviewOrderId(order.id);
+  };
+  const closeAutoOpenedInvoice = () => {
+    setOpenReceiptOnLoad(false);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('ahaara.paymentReceiptOrder') || 'null');
+      if (saved?.orderId === requestedOrderId) sessionStorage.removeItem('ahaara.paymentReceiptOrder');
+    } catch { sessionStorage.removeItem('ahaara.paymentReceiptOrder'); }
+    if (location.state?.openInvoice) {
+      navigate(location.pathname, { replace: true, state: { ...location.state, openInvoice: false } });
+    }
   };
 
   const handleCancel = async () => {
@@ -274,7 +291,7 @@ const OrderDetailViewPage = () => {
             <Box className="total-price-value-wrap"><Typography className="total-price-val">{formatCurrency(price)}</Typography><KeyboardArrowDownIcon className="arrow-down" /></Box>
           </Box>
           <Box className="payment-method-bar"><span className="upi-icon">PAY</span><Typography className="upi-text">{visiblePaymentError || paymentStatus}</Typography></Box>
-          <OrderDocuments order={order} payment={payment} formatCurrency={formatCurrency} />
+          <OrderDocuments order={order} payment={payment} formatCurrency={formatCurrency} openInvoice={openReceiptOnLoad} onClose={openReceiptOnLoad ? closeAutoOpenedInvoice : undefined} />
           {!['SHIPPED', 'DELIVERED', 'CANCELLED'].includes(order.status) && <Button color="error" fullWidth disabled={canceling} onClick={() => setConfirmCancel(true)}>{canceling ? 'Cancelling...' : 'Cancel Order'}</Button>}
         </Box>
       </Box>

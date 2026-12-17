@@ -1,4 +1,4 @@
-﻿import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Collapse, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -20,8 +20,8 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { checkoutPolicyError, checkoutReviewError } from '../../utils/checkoutPolicy';
 import { AppContext } from '../../context/AppContext';
-import { buildOrderAddressesPayload, buildOrderItemsPayload, createOrder, getOrder, normalizeOrder, retrySavedOrder } from '../../services/orderApi';
-import { createPayment, getPayment, getPaymentByOrder, getPaymentStatus, normalizePayment } from '../../services/paymentApi';
+import { buildOrderAddressesPayload, buildOrderItemsPayload, createOrder, getOrder, normalizeOrder, retrySavedOrder, clearOrderAttempt } from '../../services/orderApi';
+import { cancelRazorpayCheckout, createPayment, getPayment, getPaymentByOrder, getPaymentStatus, normalizePayment, verifyRazorpayPayment } from '../../services/paymentApi';
 import { getProduct } from '../../services/catalogApi';
 import { checkoutErrorMessage, validateCartProducts, validateGlobalCheckout } from '../../utils/globalCheckout';
 import './PaymentOptions.css';
@@ -37,11 +37,11 @@ import SafeProductImage from '../../components/SafeProductImage/SafeProductImage
 import { formatPickupSchedule } from '../../utils/pickupSchedule.js';
 
 const methods = [
-  { id:'upi',label:'UPI',paymentMethod:'DEMO_UPI',displayMethod:'UPI',icon:<PhoneAndroidIcon/>,caption:'Pay using UPI' },
-  { id:'card',label:'Cards',paymentMethod:'DEMO_CARD',displayMethod:'Card',icon:<CreditCardIcon/>,caption:'Pay using card' },
+  { id:'upi',label:'UPI',paymentMethod:'RAZORPAY',displayMethod:'UPI',icon:<PhoneAndroidIcon/>,caption:'Pay using UPI' },
+  { id:'card',label:'Cards',paymentMethod:'RAZORPAY',displayMethod:'Card',icon:<CreditCardIcon/>,caption:'Pay using card' },
   { id:'cod',label:'COD',paymentMethod:'DEMO_COD',displayMethod:'Cash on Delivery',icon:<PaymentsOutlinedIcon/>,caption:'Pay when the order arrives' },
 ];
-const displayPaymentMethod = (paymentMethod = '') => methods.find((item) => item.paymentMethod === paymentMethod)?.displayMethod || paymentMethod;
+const displayPaymentMethod = (paymentMethod = '') => paymentMethod === 'RAZORPAY' ? 'Razorpay' : methods.find((item) => item.paymentMethod === paymentMethod)?.displayMethod || paymentMethod;
 const pickupBookingText = (order = {}) => {
   const fulfillmentTypes = [order.fulfillmentType, order.deliveryMethod].map((value) => String(value || '').toLowerCase());
   if (!fulfillmentTypes.some((value) => ['pickup', 'store-pickup'].includes(value))) return '';
@@ -58,8 +58,10 @@ const paymentStatusText = {
 const GLOBAL_STORE_ID = 'global-store';
 const GLOBAL_STORE_NAME = 'India-wide Global Store';
 const COMPLETED_CHECKOUT_RETURN_KEY = 'freshcart.completedCheckoutReturnToCart';
+const PENDING_PAYMENT_CONFIRMATION_KEY = 'freshcart.pendingPaymentConfirmation';
 const promotionLocationFor = (checkout = {}) => String(checkout.customerLocation || '').trim().slice(0, 150);
 const isPaidOrderStatus = (status) => ['PAID', 'SUCCESS'].includes(String(status || '').toUpperCase());
+const alreadyOrderedCartError = (message = '') => /cart has already been ordered/i.test(String(message));
 const tokenCustomerId = () => {
   try {
     const token = sessionStorage.getItem('authToken') || '';
@@ -115,7 +117,10 @@ const PaymentOptions = () => {
   const [preferredMethod,setMethod] = useState('cod');
   const [onlinePaymentsEnabled,setOnlinePaymentsEnabled] = useState(false);
   const method = onlinePaymentsEnabled ? preferredMethod : 'cod';
-  const [status,setStatus] = useState('selecting');
+  const [awaitingPaymentConfirmation,setAwaitingPaymentConfirmation] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(PENDING_PAYMENT_CONFIRMATION_KEY) || 'null'); } catch { return null; }
+  });
+  const [status,setStatus] = useState(() => awaitingPaymentConfirmation?.orderId ? 'pending' : 'selecting');
   const [summaryOpen,setSummaryOpen] = useState(true);
   const [error,setError] = useState('');
   const [result,setResult] = useState(null);
@@ -133,6 +138,63 @@ const PaymentOptions = () => {
   useEffect(() => {
     if (sessionStorage.getItem(COMPLETED_CHECKOUT_RETURN_KEY)) navigate('/cart', { replace: true });
   }, [navigate]);
+
+  useEffect(() => {
+    if (!awaitingPaymentConfirmation?.orderId) return undefined;
+    let active = true;
+    let timer;
+    let attempts = 0;
+    const pollConfirmation = async () => {
+      attempts += 1;
+      const [orderResult, paymentResult, verificationResult] = await Promise.allSettled([
+        getOrder(awaitingPaymentConfirmation.orderId),
+        getPaymentByOrder(awaitingPaymentConfirmation.orderId),
+        awaitingPaymentConfirmation.verification
+          ? verifyRazorpayPayment(awaitingPaymentConfirmation.orderId, awaitingPaymentConfirmation.verification)
+          : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      const latestOrder = orderResult.status === 'fulfilled' ? normalizeOrder(orderResult.value) : null;
+      const verifiedPayment = verificationResult.status === 'fulfilled' && verificationResult.value
+        ? normalizePayment(verificationResult.value) : null;
+      const storedPayment = paymentResult.status === 'fulfilled' ? normalizePayment(paymentResult.value) : null;
+      const latestPayment = verifiedPayment?.status === 'SUCCESS' || storedPayment?.status !== 'SUCCESS'
+        ? verifiedPayment || storedPayment : storedPayment;
+      if (latestPayment) setPayment(latestPayment);
+      if (latestPayment?.status === 'FAILED') {
+        sessionStorage.removeItem(PENDING_PAYMENT_CONFIRMATION_KEY);
+        setAwaitingPaymentConfirmation(null);
+        setError('The payment was not completed. No order confirmation was created. Please return to your cart and try again.');
+        setStatus('failed');
+        return;
+      }
+      if (latestPayment?.status === 'SUCCESS' && latestOrder && isPaidOrderStatus(latestOrder.paymentStatus)) {
+        if (!awaitingPaymentConfirmation.existingOrder) {
+          finishCheckoutCart(awaitingPaymentConfirmation.customerId || customerId, awaitingPaymentConfirmation.storeId || latestOrder.storeId);
+          clearCartAfterCheckout();
+        }
+        sessionStorage.removeItem('metaarch.checkoutDraft');
+        sessionStorage.removeItem(PENDING_PAYMENT_CONFIRMATION_KEY);
+        sessionStorage.removeItem(COMPLETED_CHECKOUT_RETURN_KEY);
+        sessionStorage.removeItem('metaarch.checkoutDraft');
+        sessionStorage.setItem('ahaara.paymentReceiptOrder', JSON.stringify({ orderId: latestOrder.id, paymentId: latestPayment.paymentId }));
+        setAwaitingPaymentConfirmation(null);
+        navigate(`/order-details/${encodeURIComponent(latestOrder.id)}`, {
+          replace: true,
+          state: { orderId: latestOrder.id, paymentId: latestPayment.paymentId, openInvoice: true },
+        });
+        return;
+      }
+      if (!active) return;
+      if (attempts >= 45) {
+        setError('Your payment is still being verified. Please refresh in a moment. Do not submit payment again.');
+        return;
+      }
+      timer = window.setTimeout(pollConfirmation, 2000);
+    };
+    pollConfirmation();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [awaitingPaymentConfirmation, clearCartAfterCheckout, customerId, navigate]);
 
   useEffect(() => {
     let active = true;
@@ -342,19 +404,82 @@ const PaymentOptions = () => {
       };
   };
 
-  const createOrLoadPayment = async (order, paymentMethod, amount) => {
-    try {
-      return normalizePayment(await createPayment({
-        orderId: order.id,
-        customerId,
-        amount,
-        currency: 'INR',
-        paymentMethod,
-      }));
-    } catch (reason) {
-      if (Number(reason?.status) !== 409) throw reason;
-      return normalizePayment(await getPaymentByOrder(order.id));
+  const createOrLoadPayment = async (order) => {
+    let lastError;
+    // Order events create the pending payment asynchronously; allow that sync up to 2 seconds.
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      try {
+        return normalizePayment(await createPayment({ orderId: order.id }));
+      } catch (reason) {
+        lastError = reason;
+        if (Number(reason?.status) === 409) {
+          try { return normalizePayment(await getPaymentByOrder(order.id)); }
+          catch (lookupError) {
+            lastError = lookupError;
+            if (Number(lookupError?.status) !== 404) throw lookupError;
+          }
+        } else if (Number(reason?.status) !== 404 || !/payment not found for order/i.test(String(reason?.message || ''))) {
+          throw reason;
+        }
+        if (attempt < 5) await new Promise((resolve) => window.setTimeout(resolve, 400));
+      }
     }
+    throw lastError;
+  };
+
+  const showPaymentFailure = (order, message) => {
+    const storeId = order?.storeId || resolveCheckoutStoreId({ activeCart, checkout, cartItems });
+    clearOrderAttempt(customerId, storeId);
+    if (!existingOrderId && storeId) finishCheckoutCart(customerId, storeId);
+    sessionStorage.removeItem('metaarch.checkoutDraft');
+    sessionStorage.removeItem(PENDING_PAYMENT_CONFIRMATION_KEY);
+    sessionStorage.removeItem(COMPLETED_CHECKOUT_RETURN_KEY);
+    setError(message || 'Payment failed. Please try again.');
+    setPayment((current) => current ? { ...current, status: 'FAILED' } : current);
+    setStatus('failed');
+  };
+
+  const reconcileCancelledPayment = async (order) => {
+    if (!order?.id) return;
+    try { await cancelRazorpayCheckout(order.id); }
+    catch { /* The signed Razorpay webhook remains the source of truth if lookup is temporarily unavailable. */ }
+  };
+
+  const openRazorpayCheckout = async (checkout) => {
+    if (!window.Razorpay) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Razorpay Checkout could not be loaded. Check your network and retry.'));
+        document.body.appendChild(script);
+      });
+    }
+    if (!window.Razorpay) throw new Error('Razorpay Checkout is unavailable in this browser.');
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+      const modal = new window.Razorpay({
+        key: checkout.keyId,
+        order_id: checkout.razorpayOrderId,
+        amount: Math.round(Number(checkout.amount) * 100),
+        currency: checkout.currency,
+        name: 'Ahaara',
+        description: `Order ${checkout.receipt}`,
+        handler: (response) => { if (!settled) { settled = true; resolve(response); } },
+        modal: { ondismiss: () => fail(Object.assign(new Error('Payment checkout was cancelled. You can safely try again.'), { paymentCancelled: true })) },
+        theme: { color: '#087451' },
+      });
+      modal.on('payment.failed', (response) => {
+        fail(Object.assign(new Error(response?.error?.description || 'Razorpay reported that payment failed.'), { paymentFailed: true }));
+        try { modal.close(); } catch { /* the checkout may already be closing */ }
+      });
+      modal.open();
+    });
   };
 
   const lookupCheckoutInventory = async (query) => {
@@ -470,13 +595,14 @@ const PaymentOptions = () => {
     if (validation) { setError(validation);setStatus('failed');return; }
     submissionBusy.current = true;
     setError('');setStatus('submitting');
+    let submittedOrder = null;
     try {
       const paymentMethod = selectedPaymentMethod;
       const isCashOnDelivery = paymentMethod === 'DEMO_COD';
       if (!isCashOnDelivery) {
         await requirePaymentProcessing(getPaymentCapabilities);
       }
-      const order = await createOrLoadOrder(retrySaved);
+      const order = submittedOrder = await createOrLoadOrder(retrySaved);
       if (!order.id) throw new Error('Order Service did not return an order ID.');
       const payableAmount = Number(order.totalAmount || order.total || 0);
       if (!(payableAmount > 0)) throw new Error('Order Service did not return a valid order total.');
@@ -495,12 +621,53 @@ const PaymentOptions = () => {
         setStatus('succeeded');
         return;
       }
-      const createdPayment = await createOrLoadPayment(order, paymentMethod, payableAmount);
+      const createdPayment = await createOrLoadPayment(order);
       if (!createdPayment.paymentId) throw new Error('Payment Service did not return a payment ID.');
+      if (!createdPayment.keyId || !createdPayment.razorpayOrderId) {
+        throw new Error(createdPayment.status === 'SUCCESS' ? 'This order is already paid.' : 'Payment Service did not return a Razorpay checkout order. Check payment status and retry if it is still pending.');
+      }
       setPayment(createdPayment);
       setStatus('pending');
 
-      const processedPayment = createdPayment;
+      const checkoutResponse = await openRazorpayCheckout(createdPayment);
+      const verification = {
+        razorpayOrderId: checkoutResponse.razorpay_order_id,
+        razorpayPaymentId: checkoutResponse.razorpay_payment_id,
+        razorpaySignature: checkoutResponse.razorpay_signature,
+      };
+      let verifiedPayment;
+      try {
+        verifiedPayment = normalizePayment(await verifyRazorpayPayment(order.id, verification));
+      } catch (verificationError) {
+        const verificationStatus = Number(verificationError?.status);
+        if (verificationError?.name !== 'TypeError' && (!Number.isFinite(verificationStatus) || verificationStatus < 500)) throw verificationError;
+        const pendingConfirmation = {
+          orderId: order.id,
+          paymentId: createdPayment.paymentId,
+          paymentMethod,
+          customerId,
+          storeId: order.storeId,
+          existingOrder: Boolean(existingOrderId),
+          verification,
+        };
+        sessionStorage.setItem(PENDING_PAYMENT_CONFIRMATION_KEY, JSON.stringify(pendingConfirmation));
+        setPayment({ ...createdPayment, status: 'PENDING' });
+        setAwaitingPaymentConfirmation(pendingConfirmation);
+        setError('Your payment was received by Razorpay and is being verified. Please keep this page open; do not pay again.');
+        setStatus('pending');
+        return;
+      }
+      if (verifiedPayment.status !== 'SUCCESS') {
+        setPayment(verifiedPayment);
+        if (verifiedPayment.status === 'FAILED') {
+          showPaymentFailure(order, 'Payment failed. Your order was not confirmed. You can try again.');
+          return;
+        }
+        setStatus('pending');
+        return;
+      }
+
+      const processedPayment = verifiedPayment;
       setPayment(processedPayment);
       const [statusResult, paymentResult, orderPaymentResult] = await Promise.allSettled([
         getPaymentStatus(createdPayment.paymentId),
@@ -521,33 +688,42 @@ const PaymentOptions = () => {
       setPayment(latestPayment);
 
       if (confirmedStatus === 'SUCCESS' && latestPayment.status === 'SUCCESS') {
-        const paidOrder = normalizeOrder(await getOrder(order.id));
-        if (!isPaidOrderStatus(paidOrder.paymentStatus)) {
-          setStatus('pending');
-          return;
-        }
-        if (!existingOrderId) {
-          finishCheckoutCart(customerId, order.storeId);
-          clearCartAfterCheckout();
-        }
-        sessionStorage.removeItem('metaarch.checkoutDraft');
-        setResult({ order: paidOrder, payment: latestPayment });
-        sessionStorage.setItem(COMPLETED_CHECKOUT_RETURN_KEY, order.id);
-        setStatus('succeeded');
+        const pendingConfirmation = {
+          orderId: order.id,
+          paymentId: latestPayment.paymentId,
+          paymentMethod,
+          customerId,
+          storeId: order.storeId,
+          existingOrder: Boolean(existingOrderId),
+        };
+        sessionStorage.setItem(PENDING_PAYMENT_CONFIRMATION_KEY, JSON.stringify(pendingConfirmation));
+        setAwaitingPaymentConfirmation(pendingConfirmation);
+        setStatus('pending');
         return;
       }
       if (latestPayment.status === 'REFUNDED') { setStatus('refunded');return; }
-      if (latestPayment.status === 'FAILED') { setStatus('failed');setError(paymentStatusText.FAILED);return; }
+      if (latestPayment.status === 'FAILED') {
+        showPaymentFailure(order, 'Payment failed. Your order was not confirmed. You can try again.');
+        return;
+      }
       setStatus('pending');
     } catch (reason) {
+      if (reason?.paymentCancelled || reason?.paymentFailed) {
+        void reconcileCancelledPayment(submittedOrder);
+        showPaymentFailure(submittedOrder, reason?.paymentCancelled
+          ? 'Payment was cancelled. Your order was not confirmed. You can try again.'
+          : 'Payment failed. Your order was not confirmed. You can try again.');
+        return;
+      }
       setError(resolveError(reason));
       setStatus('failed');
     } finally { submissionBusy.current = false; }
   };
 
   const activePaymentStatus = payment?.status || (status === 'pending' ? 'PENDING' : status === 'refunded' ? 'REFUNDED' : status === 'failed' && payment?.paymentId ? 'FAILED' : '');
+  const waitingForOrderUpdate = status === 'pending' && payment?.status === 'SUCCESS';
 
-  if (status !== 'succeeded' && sessionStorage.getItem(COMPLETED_CHECKOUT_RETURN_KEY)) return <Box className="payment-shell" role="status">Returning to your cartâ€¦</Box>;
+  if (status !== 'succeeded' && sessionStorage.getItem(COMPLETED_CHECKOUT_RETURN_KEY)) return <Box className="payment-shell" role="status">Returning to your cart…</Box>;
 
   if (status === 'succeeded' && result) return <Box className="payment-shell"><Box className="payment-result"><Box className="success-ring"><CheckCircleOutlinedIcon/></Box><Typography variant="h4">{result.payment.status === 'PENDING' ? 'Order Placed' : 'Payment Successful'}</Typography><Typography color="text.secondary">{result.payment.status === 'PENDING' ? 'Cash on delivery will be collected when the order arrives.' : 'Payment Service confirmed this payment.'}</Typography><Box className="result-amount"><span>Amount</span><strong>{formatCurrency(result.payment.amount)}</strong></Box><Box className="result-refs"><span>Order ID<strong>{result.order.id}</strong></span><span>Payment ID<strong>{result.payment.paymentId || 'Pending'}</strong></span></Box>{!result.order.childOrders?.length && pickupBookingText(result.order) && <Typography role="status" sx={{ p: 1.5, borderRadius: 1, bgcolor: '#ecfdf5', color: '#075f40', fontWeight: 700 }}>{pickupBookingText(result.order)}</Typography>}{result.order.childOrders?.length>0&&<Box className="summary-content">{result.order.childOrders.map((order)=><Box className="summary-product store-tracking-row" key={order.id}><span>{storeNameFor(order)}<small>{order.id} | {order.deliveryLabel || order.estimatedDelivery || 'Tracking available'}</small>{pickupBookingText(order) && <small>{pickupBookingText(order)}</small>}</span><strong>{formatCurrency(order.totalAmount || order.total)}</strong><Button size="small" variant="outlined" onClick={()=>navigate(`/order-details/${encodeURIComponent(order.id)}`,{state:{orderId:order.id,paymentId:result.payment.paymentId}})}>Track</Button></Box>)}</Box>}<Box className="result-refs"><span>Payment Status<strong>{result.payment.status}</strong></span><span>Method<strong>{displayPaymentMethod(result.payment.paymentMethod)}</strong></span></Box><Box className="result-actions"><Button variant="contained" onClick={()=>result.order.childOrders?.length?navigate('/orders'):navigate(`/order-details/${encodeURIComponent(result.order.id)}`,{state:{orderId:result.order.id,paymentId:result.payment.paymentId}})}>{result.order.childOrders?.length?'View All Orders':'View Order Details & Tracking'}</Button><Button variant="outlined" onClick={()=>navigate('/home')}>Continue Shopping</Button><Button variant="outlined" onClick={()=>navigate('/cart',{replace:true})}>Back to Cart</Button></Box></Box></Box>;
 
@@ -601,16 +777,17 @@ const PaymentOptions = () => {
             <Box className="method-form">
               <Typography variant="h6">{activeMethod.id === 'cod' ? 'COD Payment' : `${activeMethod.displayMethod} Payment`}</Typography>
               <Typography color="text.secondary">Select your preferred payment method to place the order.</Typography>
-              <Box className="option-list"><button type="button" className="selected" onClick={() => setMethod(activeMethod.id)}><span className="option-mark">{activeMethod.icon}</span><span><strong>{activeMethod.displayMethod === 'Cash on Delivery' ? 'Cash on Delivery' : activeMethod.displayMethod}</strong><small>{activeMethod.id === 'cod' ? 'Pay when the order arrives at your doorstep.' : activeMethod.caption}</small></span><i>●</i></button></Box>
+              <Box className="option-list"><button type="button" className="selected" onClick={() => setMethod(activeMethod.id)}><span className="option-mark">{activeMethod.icon}</span><span><strong>{activeMethod.displayMethod === 'Cash on Delivery' ? 'Cash on Delivery' : activeMethod.displayMethod}</strong><small>{activeMethod.id === 'cod' ? 'Pay when the order arrives at your doorstep.' : activeMethod.caption}</small></span><i>?</i></button></Box>
               <Box className="payment-assurances">
                 <Box><SecurityOutlinedIcon /><span><strong>{activeMethod.id === 'cod' ? 'No Online Payment' : 'Secure Payment'}</strong><small>{activeMethod.id === 'cod' ? 'Pay in cash' : 'Encrypted checkout'}</small></span></Box>
                 <Box><VerifiedUserOutlinedIcon /><span><strong>Safe &amp; Secure</strong><small>Verified delivery</small></span></Box>
                 <Box><AutorenewOutlinedIcon /><span><strong>Easy Returns</strong><small>Hassle free</small></span></Box>
               </Box>
               {activePaymentStatus && <Box className="payment-state-note" role="status"><strong>{activePaymentStatus}</strong><span>{paymentStatusText[activePaymentStatus] || 'Payment status received from Payment Service.'}</span>{payment?.paymentId && <span>Payment ID: {payment.paymentId}</span>}</Box>}
+              {waitingForOrderUpdate && <Box className="payment-state-note" role="status"><strong>Finalizing your order</strong><span>{error || 'Your payment is confirmed. We are waiting for Order Service to finish updating this order. Please keep this page open and do not pay again.'}</span></Box>}
               {checkoutBlock ? <Box className="payment-state-note" role="status"><strong>Checkout unavailable for this cart</strong><span>{checkoutBlock}</span><span>No payment was attempted.</span><Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/cart')}>Edit Cart</Button></Box>
-                : status === 'failed' && <Box className="payment-error" role="alert"><ErrorOutlinedIcon /><Box><strong>{payment?.paymentId ? 'Payment Failed' : 'Checkout Could Not Proceed'}</strong><span>{error || 'Please try again in a moment.'}</span>{!multiStoreCart && /previous cart is claimed by checkout|earlier checkout has an unresolved result|retry that checkout/i.test(error) && <span>Retry Saved Checkout resubmits the original saved order. The different item currently shown will not be submitted by that action.</span>}</Box>{!multiStoreCart && /previous cart is claimed by checkout|earlier checkout has an unresolved result|retry that checkout/i.test(error) ? <Button onClick={() => pay(true)}>Retry Saved Checkout</Button> : <Button onClick={() => { setStatus('selecting'); setError(''); }}>Try Again</Button>}</Box>}
-              <Button className="payment-button" variant="contained" disabled={status === 'submitting' || Boolean(checkoutBlock)} onClick={() => pay()}>{status === 'submitting' ? <><CircularProgress size={19} color="inherit" />{persistedMultiStore && multiStoreCart ? 'Saving Checkout...' : 'Placing Order...'}</> : `Place Order ${formatCurrency(summary.total)}`}<ChevronRightIcon /></Button>
+              : status === 'failed' && <Box className="payment-error" role="alert"><ErrorOutlinedIcon /><Box><strong>{payment?.paymentId ? 'Payment Failed' : alreadyOrderedCartError(error) ? 'This Cart Was Already Ordered' : 'Checkout Could Not Proceed'}</strong><span>{alreadyOrderedCartError(error) ? 'This cart is linked to an existing order, so checkout stopped to prevent a duplicate order or payment. Open your order history to check its payment status. To buy these items again, return to the cart and start a fresh checkout.' : error || 'Please try again in a moment.'}</span>{!multiStoreCart && !alreadyOrderedCartError(error) && /previous cart is claimed by checkout|earlier checkout has an unresolved result|retry that checkout/i.test(error) && <span>Retry Saved Checkout resubmits the original saved order. The different item currently shown will not be submitted by that action.</span>}</Box>{alreadyOrderedCartError(error) ? <Button onClick={() => navigate('/orders')}>View Orders</Button> : !multiStoreCart && /previous cart is claimed by checkout|earlier checkout has an unresolved result|retry that checkout/i.test(error) ? <Button onClick={() => pay(true)}>Retry Saved Checkout</Button> : <Button onClick={() => pay()}>Try Again</Button>}</Box>}
+              <Button className="payment-button" variant="contained" disabled={status === 'submitting' || waitingForOrderUpdate || Boolean(checkoutBlock)} onClick={() => pay()}>{status === 'submitting' ? <><CircularProgress size={19} color="inherit" />{persistedMultiStore && multiStoreCart ? 'Saving Checkout...' : 'Placing Order...'}</> : waitingForOrderUpdate ? 'Finalizing order...' : `Place Order ${formatCurrency(summary.total)}`}<ChevronRightIcon /></Button>
               <Typography className="payment-cash-note">{activeMethod.id === 'cod' ? `You'll pay ${formatCurrency(summary.total)} in cash when your order is delivered.` : 'Your payment is protected by secure encryption.'}</Typography>
             </Box>
           </Box>
@@ -619,8 +796,8 @@ const PaymentOptions = () => {
     </main>
     {(existingOrder || cartItems.length > 0) && <Box className="payment-sticky-footer">
       <Box className="payment-sticky-footer-content">
-        <Box className="payment-sticky-total"><span>{existingOrder ? 'Order total · Amount to be paid' : `${cartItems.length} ${cartItems.length === 1 ? 'item' : 'items'} · Amount to be paid`}</span><strong>{formatCurrency(summary.total)}</strong></Box>
-        <Button className="payment-sticky-action" variant="contained" disabled={status === 'submitting' || Boolean(checkoutBlock)} onClick={() => pay()}>{status === 'submitting' ? <><CircularProgress size={18} color="inherit" /> Placing Order…</> : <>Place Order <strong>{formatCurrency(summary.total)}</strong><ChevronRightIcon /></>}</Button>
+        <Box className="payment-sticky-total"><span>{existingOrder ? 'Order total | Amount to be paid' : `${cartItems.length} ${cartItems.length === 1 ? 'item' : 'items'} | Amount to be paid`}</span><strong>{formatCurrency(summary.total)}</strong></Box>
+        <Button className="payment-sticky-action" variant="contained" disabled={status === 'submitting' || waitingForOrderUpdate || Boolean(checkoutBlock)} onClick={() => pay()}>{status === 'submitting' ? <><CircularProgress size={18} color="inherit" /> Placing order...</> : waitingForOrderUpdate ? <>Finalizing order...</> : <>Place Order <strong>{formatCurrency(summary.total)}</strong><ChevronRightIcon /></>}</Button>
       </Box>
     </Box>}
   </Box>;};

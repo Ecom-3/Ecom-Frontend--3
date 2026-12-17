@@ -59,9 +59,7 @@ Do not assume local data follows a user to another browser. Some collections use
 
 ## Maps and location
 
-[Google Maps service](../../src/services/googleMapsService.js) reads `VITE_GOOGLE_MAPS_API_KEY`, loads browser maps/geocoding and normalizes location results. Browser geolocation requires browser/user availability. Document the key's presence as a dependency, never its value.
-
-[OpenStreetMap service](../../src/services/openStreetMapService.js) supports search/reverse geocoding, embedded maps and directions URLs, with local suggestion/fallback behavior in parts of the implementation. Delivery navigation uses approximate straight-line calculations.
+[OpenStreetMap](../../src/services/openStreetMapService.js) provides map tiles and Nominatim address search/reverse geocoding. Leaflet renders the map in the browser, and browser geolocation supplies the device's current coordinates when the customer grants permission. Nominatim requests are rate-limited by the client; production traffic should use a compliant hosted geocoding/tile provider if public service limits are insufficient.
 
 Catalog delivery verification uses OpenRouteService driving-route results. The three mechanisms serve different purposes; a frontend map working does not prove backend route quotes work.
 
@@ -69,7 +67,7 @@ Catalog delivery verification uses OpenRouteService driving-route results. The t
 
 - `VITE_API_BASE_URL` and service URL overrides determine service routing.
 - `VITE_PERSISTED_MULTI_STORE_CHECKOUT=false` disables multigroup checkout at the payment screen.
-- `VITE_GOOGLE_MAPS_API_KEY` enables the corresponding Google browser integration.
+- OpenStreetMap browser maps need no API key. Address search uses the public Nominatim service.
 - Server mail/OTP delivery, route provider, databases and service-to-service authentication affect runtime success.
 - Payment processing is currently disabled in controller code, not simply hidden by a UI preference.
 - Currency display preference does not change backend INR payment verification.

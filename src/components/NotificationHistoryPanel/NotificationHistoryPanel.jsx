@@ -17,6 +17,7 @@ const statusColor = {
   FAILED: 'error',
   CANCELLED: 'default',
 };
+const customerVisibleTypes = new Set(['ORDER_CONFIRMED', 'PAYMENT_FAILED']);
 
 const formatDate = (value, formatDateTime) => {
   if (!value) return 'Not sent yet';
@@ -49,11 +50,13 @@ const NotificationHistoryPanel = ({ orderId, order, formatDateTime }) => {
     setError('');
     try {
       const response = await getNotificationsByOrder(orderId, 0, 20);
-      const backend = (response?.content || []).map(normalizeNotification);
+      const backend = (response?.content || []).map(normalizeNotification)
+        .filter((notification) => customerVisibleTypes.has(notification.notificationType));
       setNotifications(backend);
     } catch (apiError) {
-      setNotifications([]);
-      setError(isNotificationServiceUnavailable(apiError) ? 'Notification Service is unavailable.' : apiError.message);
+      setError(isNotificationServiceUnavailable(apiError)
+        ? 'We couldn’t load order updates just now. Your order and payment status are not affected.'
+        : 'Order updates could not be loaded. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -88,7 +91,7 @@ const NotificationHistoryPanel = ({ orderId, order, formatDateTime }) => {
       </Box>
 
       {loading && <Box className="notification-loading"><CircularProgress size={18} /><Typography>Loading notifications...</Typography></Box>}
-      {error && <Typography className="notification-error" role="alert">{error}</Typography>}
+      {error && <Box className="notification-unavailable" role="status"><Typography>{error}</Typography><Button size="small" disabled={loading} onClick={load}>Try again</Button></Box>}
       {!loading && !error && !sortedNotifications.length && <Typography className="notification-empty">No notifications found for this order.</Typography>}
 
       <Box className="notification-list">
