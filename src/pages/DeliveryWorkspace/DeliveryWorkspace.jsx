@@ -25,7 +25,7 @@ import { orderedTrackingEvents, passwordChangeErrors } from './deliveryWorkspace
 import { readBrowserPosition } from '../DeliveryNavigationPage/deliveryNavigation.js';
 import { deliveryPartnerLocation } from '../../services/deliveryPartnerLocation.js';
 import PasswordField from '../../components/PasswordField.jsx';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import './DeliveryWorkspace.css';
 
 const initialProfile = (user = {}) => ({

@@ -7,7 +7,7 @@ import { AppContext } from '../../context/AppContext';
 import Header from '../../components/Header/Header';
 import BottomNav from '../../components/BottomNav/BottomNav';
 import SafeProductImage from '../../components/SafeProductImage/SafeProductImage';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import { deliveryDistanceKm, deliverySummary, isGlobalProduct, isGlobalStore } from '../../utils/storeDelivery';
 import { useOrderableStores } from '../../hooks/useOrderableStores';
 import './StoresListPage.css';

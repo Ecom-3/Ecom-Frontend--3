@@ -99,7 +99,7 @@ export const AppProvider = ({ children }) => {
   const [catalogStores, setCatalogStores] = useState([]);
   const [catalogCategories, setCatalogCategories] = useState([]);
   const [catalogBanners, setCatalogBanners] = useState([]);
-  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -271,8 +271,27 @@ export const AppProvider = ({ children }) => {
     if (catalogRequest.current) return catalogRequest.current;
     setCatalogLoading(true);
     setCatalogError(null);
-    // Render products as soon as they arrive; metadata cannot block the product grid.
-    const productsRequest = getProducts({ status: 'ACTIVE' })
+    // Keep the homepage banner and category requests ahead of the larger catalog
+    // payloads so they can paint before product data competes for bandwidth/CPU.
+    const afterFirstPaint = () => new Promise((resolve) => {
+      let frames = 0;
+      const nextFrame = () => {
+        frames += 1;
+        if (frames === 2) resolve();
+        else window.requestAnimationFrame(nextFrame);
+      };
+      window.requestAnimationFrame(nextFrame);
+      window.setTimeout(resolve, 200);
+    });
+    const categoriesRequest = getCategories()
+      .then((response) => setCatalogCategories(adaptCategoryList(response || [])))
+      .catch((error) => console.warn('Could not refresh categories:', error.message));
+    const bannersRequest = getBanners()
+      .then((response) => setCatalogBanners(adaptBannerList(response || [])))
+      .catch((error) => console.warn('Could not refresh banners:', error.message));
+    const priorityBarrier = Promise.all([categoriesRequest, bannersRequest]).then(afterFirstPaint);
+
+    const productsRequest = priorityBarrier.then(() => getProducts({ status: 'ACTIVE' }))
       .then((response) => {
         const products = adaptProductList(response || []);
         setCatalogProducts(products);
@@ -282,13 +301,7 @@ export const AppProvider = ({ children }) => {
         setCatalogError(error.status >= 500 ? 'Products are temporarily unavailable. Please retry in a moment.' : error.message || 'Products are unavailable. Please retry.');
         throw error;
       });
-    const categoriesRequest = getCategories()
-      .then((response) => setCatalogCategories(adaptCategoryList(response || [])))
-      .catch((error) => console.warn('Could not refresh categories:', error.message));
-    const bannersRequest = getBanners()
-      .then((response) => setCatalogBanners(adaptBannerList(response || [])))
-      .catch((error) => console.warn('Could not refresh banners:', error.message));
-    const storesRequest = getStores()
+    const storesRequest = priorityBarrier.then(() => getStores())
       .then((response) => {
         setCatalogStores((Array.isArray(response) ? response : response?.content || response?.items || []).filter((store) => !String(store.id || '').startsWith('location-')));
       })
@@ -296,7 +309,7 @@ export const AppProvider = ({ children }) => {
         setCatalogStores([]);
         setCatalogError('Delivery stores could not be loaded. Please retry in a moment.');
       });
-    const storeRequest = getPublicStoreProducts('', { status: 'ACTIVE' });
+    const storeRequest = priorityBarrier.then(() => getPublicStoreProducts('', { status: 'ACTIVE' }));
     const mappingsRequest = Promise.all([productsRequest, storeRequest])
       .then(([products, response]) => {
         const byId = new Map(products.map((product) => [product.productId, product]));

@@ -41,7 +41,7 @@ const CategoryNav = () => {
   ];
 
   return (
-    <Box ref={categoryNavRef} className="category-nav-container" onWheel={handleCategoryWheel}>
+    <Box component="nav" aria-label="Product categories" ref={categoryNavRef} className="category-nav-container" onWheel={handleCategoryWheel}>
       {categories.map((cat, index) => {
         const isSelected = selectedCategory === cat.name;
         return (

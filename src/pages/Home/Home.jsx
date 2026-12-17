@@ -1,6 +1,6 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { balancedStoreProductPreview, uniqueStoreProductListings, uniqueCatalogProducts } from '../../utils/storeProductListings';
-import { Box, Typography, Button, Chip, MenuItem, Select } from '@mui/material';
+import { Box, Typography, Button, Chip } from '@mui/material';
 import SearchOffOutlinedIcon from '@mui/icons-material/SearchOffOutlined';
 import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
 import CottageOutlinedIcon from '@mui/icons-material/CottageOutlined';
@@ -17,6 +17,7 @@ import ProductSection from '../../components/ProductSection/ProductSection';
 import ProductCard from '../../components/ProductCard/ProductCard';
 import CategoryCircle from '../../components/CategoryCircle/CategoryCircle';
 import CampaignCarousel from '../../components/CampaignCarousel/CampaignCarousel';
+const HomeSearchControls = lazy(() => import('../../components/HomeSearchControls/HomeSearchControls'));
 import BottomNav from '../../components/BottomNav/BottomNav';
 import { AppContext } from '../../context/AppContext';
 import { promotionApplies } from '../../services/promotionScope';
@@ -332,17 +333,29 @@ const Home = () => {
   const activeCategoryProducts = categoryItems ? uniqueCatalogProducts(categoryItems) : null;
   const searchFilterCount = [searchCategory,searchPrice,searchRating,searchAvailability].filter((value) => value !== 'all').length;
   const resetSearchFilters = () => { setSearchCategory('all'); setSearchPrice('all'); setSearchRating('all'); setSearchAvailability('all'); };
+  const searchControlProps = {
+    sharedCategories,
+    searchCategory, setSearchCategory,
+    searchPrice, setSearchPrice,
+    searchRating, setSearchRating,
+    searchAvailability, setSearchAvailability,
+    searchSort, setSearchSort,
+    resetSearchFilters, searchFilterCount,
+  };
 
   return (
     <Box className="home-wrapper">
       <Header />
       {selectedLocation && !catalogLoading && !catalogError && sharedStores.length === 0 && !allMasterProducts.some(isGlobalProduct) && <Box sx={{ p: 2, textAlign: 'center' }}><Typography>No stores currently deliver to {selectedLocation.address || selectedLocation.city}.</Typography><Button onClick={() => setShowLocationModal(true)}>Change location</Button></Box>}
       <CategoryNav />
-      {subcategories.length > 0 && <Box className="subcategory-nav"><Button className={effectiveSubcategory === 'All' ? 'active' : ''} onClick={() => setSelectedSubcategory('All')}>All</Button>{subcategories.map((name) => <Button key={name} className={effectiveSubcategory === name ? 'active' : ''} onClick={() => setSelectedSubcategory(name)}>{name}</Button>)}</Box>}
+      {subcategories.length > 0 && <Box component="nav" aria-label="Product subcategories" className="subcategory-nav"><Button className={effectiveSubcategory === 'All' ? 'active' : ''} onClick={() => setSelectedSubcategory('All')}>All</Button>{subcategories.map((name) => <Button key={name} className={effectiveSubcategory === name ? 'active' : ''} onClick={() => setSelectedSubcategory(name)}>{name}</Button>)}</Box>}
 
-      <Box className="home-content-scroll">
+      <Box component="main" className="home-content-scroll">
+        <Box component="h1" sx={{ position: 'absolute', width: '1px', height: '1px', p: 0, m: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>
+          Shop authentic pickles, premium spices, and traditional flavours at Ahaara
+        </Box>
         {collection && <Button onClick={() => setCollection('')}>Back to home</Button>}
-        {(catalogLoading || filterLoading) && <Box style={{ padding: '16px 4vw' }}><Typography>Loading catalogâ€¦</Typography></Box>}
+        {filterLoading && <Box role="status" sx={{ px: '4vw', py: 1 }}><Typography>Updating products...</Typography></Box>}
         {catalogError && !catalogLoading && <Box style={{ padding: '16px 4vw' }}><Typography color="error">{catalogError}</Typography><Button onClick={loadCatalog}>Retry products</Button></Box>}
         {homeSearchQuery && <Box className="home-search-controls" sx={{ mx: '4vw', mt: 2 }}>
           <Box className="home-search-actions">
@@ -350,14 +363,8 @@ const Home = () => {
             <Button variant={showSearchSort || searchSort !== 'popularity' ? 'contained' : 'outlined'} startIcon={<SortOutlinedIcon />} onClick={() => { setShowSearchSort((value) => !value); setShowSearchFilters(false); }}>Sort</Button>
             {searchFilterCount > 0 && <Button className="home-search-clear" onClick={resetSearchFilters}>Clear All Filters</Button>}
           </Box>
-          {showSearchFilters && <Box className="home-search-panel">
-            <Select size="small" value={searchCategory} onChange={(event) => setSearchCategory(event.target.value)}><MenuItem value="all">All Categories</MenuItem>{sharedCategories.map((category) => <MenuItem key={category.id} value={category.name}>{category.name}</MenuItem>)}</Select>
-            <Select size="small" value={searchPrice} onChange={(event) => setSearchPrice(event.target.value)}><MenuItem value="all">All Prices</MenuItem><MenuItem value="150">Under â‚¹150</MenuItem><MenuItem value="200">Under â‚¹200</MenuItem><MenuItem value="300">Under â‚¹300</MenuItem></Select>
-            <Select size="small" value={searchRating} onChange={(event) => setSearchRating(event.target.value)}><MenuItem value="all">All Ratings</MenuItem><MenuItem value="4">4 stars & above</MenuItem><MenuItem value="5">5 stars only</MenuItem></Select>
-            <Select size="small" value={searchAvailability} onChange={(event) => setSearchAvailability(event.target.value)}><MenuItem value="all">All Availability</MenuItem><MenuItem value="pickup">Pickup Available</MenuItem><MenuItem value="under30">Under 30 min</MenuItem></Select>
-            {searchFilterCount > 0 && <Button onClick={resetSearchFilters}>Reset filters</Button>}
-          </Box>}
-          {showSearchSort && <Box className="home-search-panel home-sort-panel"><Select size="small" value={searchSort} onChange={(event) => setSearchSort(event.target.value)}><MenuItem value="popularity">Popularity</MenuItem><MenuItem value="newest">Newest</MenuItem><MenuItem value="price-low">Price Low to High</MenuItem><MenuItem value="price-high">Price High to Low</MenuItem><MenuItem value="pickup">Pickup</MenuItem><MenuItem value="offers">Offers</MenuItem><MenuItem value="under30">Delivery time: fastest first</MenuItem></Select></Box>}
+          {showSearchFilters && <Suspense fallback={<Box className="home-search-panel" role="status">Loading filters…</Box>}><HomeSearchControls panel="filters" {...searchControlProps} /></Suspense>}
+          {showSearchSort && <Suspense fallback={<Box className="home-search-panel home-sort-panel" role="status">Loading sort options…</Box>}><HomeSearchControls panel="sort" {...searchControlProps} /></Suspense>}
         </Box>}
         {activeCategoryProducts ? (
           activeCategoryProducts.length > 0 ? (
@@ -367,8 +374,8 @@ const Home = () => {
               </Typography>
 
               <Box style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-                {activeCategoryProducts.map((item) => (
-                  <ProductCard key={`${productCardKey(item)}:${item.variantId || item.selectedVariant?.id || ''}`} {...item} />
+                {activeCategoryProducts.map((item, index) => (
+                  <ProductCard key={`${productCardKey(item)}:${item.variantId || item.selectedVariant?.id || ''}`} {...item} imagePriority={index === 0} />
                 ))}
               </Box>
             </Box>
@@ -388,21 +395,21 @@ const Home = () => {
           )
         ) : (
           <>
-            {activeBanners.length > 0 && <CampaignCarousel banners={activeBanners} onNavigate={navigate}/>}
+            {activeBanners.length > 0 ? <CampaignCarousel banners={activeBanners} onNavigate={navigate}/> : catalogLoading && <Box className="home-campaign-skeleton" aria-hidden="true" />}
 
-            <ProductSection title={t('shopCategories')} hasViewAll={false}>
-              {sharedCategories.map((cat) => <CategoryCircle key={cat.id} title={cat.name} image={cat.image} onClick={() => { setHomeSearchQuery(''); setSelectedCategory(cat.name); }} />)}
+            <ProductSection title={t('shopCategories')} hasViewAll={false} skeletonVariant="categories">
+              {sharedCategories.map((cat, index) => <CategoryCircle key={cat.id} title={cat.name} image={cat.image} imageEager={index < 5} imagePriority={index === 0} onClick={() => { setHomeSearchQuery(''); setSelectedCategory(cat.name); }} />)}
             </ProductSection>
 
-            {merchProducts('featured').length > 0 && <ProductSection title={t('featured')} onViewAll={() => setCollection('featured')}>
-              {featuredPreview.map((prod) => <ProductCard key={productCardKey(prod)} {...prod} />)}
+            {(featuredPreview.length > 0 || catalogLoading) && <ProductSection title={t('featured')} onViewAll={() => setCollection('featured')}>
+              {featuredPreview.map((prod, index) => <ProductCard key={productCardKey(prod)} {...prod} imagePriority={index === 0} />)}
             </ProductSection>}
 
-            {specialPreview.length > 0 && <ProductSection title={t('special')} onViewAll={() => setCollection('special')}>
+            {(specialPreview.length > 0 || catalogLoading) && <ProductSection title={t('special')} onViewAll={() => setCollection('special')}>
               {specialPreview.map((prod) => <ProductCard key={productCardKey(prod)} {...prod} />)}
             </ProductSection>}
 
-            {newArrivalPreview.length > 0 && <ProductSection title={t('newArrivals')} subtitle="Fresh picks from our stores" onViewAll={() => setCollection('newArrival')}>
+            {(newArrivalPreview.length > 0 || catalogLoading) && <ProductSection title={t('newArrivals')} subtitle="Fresh picks from our stores" onViewAll={() => setCollection('newArrival')}>
               {newArrivalPreview.map((prod) => <ProductCard key={productCardKey(prod)} {...prod} />)}
             </ProductSection>}
 

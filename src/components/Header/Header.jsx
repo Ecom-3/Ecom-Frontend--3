@@ -15,7 +15,7 @@ import { AppContext } from '../../context/AppContext';
 import { useAnimatedPlaceholder } from '../../hooks/useAnimatedPlaceholder';
 import { useHomeNavigation } from '../../hooks/useHomeNavigation';
 import { getAllCustomerNotifications, normalizeNotification } from '../../services/notificationApi';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import './Header.css';
 
 const Header = () => {
@@ -130,9 +130,9 @@ const Header = () => {
     }
   };
   return (
-    <Box className="header-container">
+    <Box component="header" className="header-container">
       <Box className="header-left">
-        <img src={logo} alt="Pickles & Spices" className="header-logo" onClick={goHome} style={{ cursor: 'pointer' }} />
+        <img src={logo} alt="Pickles & Spices" className="header-logo" width="128" height="85" decoding="async" role="link" tabIndex={0} aria-label="Ahaara home" onClick={goHome} onKeyDown={(event) => { if (event.key === 'Enter') goHome(); }} style={{ cursor: 'pointer' }} />
         
         {(
           <Box className="header-user-info">
@@ -189,7 +189,7 @@ const Header = () => {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => selectSuggestion(product)}
               >
-                {product.image && <img src={product.image} alt="" className="product-suggestion-image" />}
+                {product.image && <img src={product.image} alt="" className="product-suggestion-image" width="42" height="42" loading="lazy" decoding="async" />}
                 <span className="product-suggestion-copy">
                   <span className="product-suggestion-title">{product.title}</span>
                   <span className="product-suggestion-meta">{[product.category, product.weight, product.price ? `₹${product.price}` : ''].filter(Boolean).join(' · ')}</span>

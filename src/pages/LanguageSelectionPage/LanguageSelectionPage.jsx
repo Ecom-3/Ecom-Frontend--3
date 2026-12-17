@@ -6,7 +6,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import LanguageIcon from '@mui/icons-material/Language';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import './LanguageSelectionPage.css';
 
 const languages = Object.keys(resources).map((value) => ({ value, native: resources[value].native, sample: resources[value].sample }));

@@ -33,7 +33,7 @@ import { normalizeImageUrl } from '../../utils/imageUrl.js';
 import { profileModeRequiresAssignedStore, profileModeWaitsForAssignedStore } from '../../utils/storeManagerProfileMode.js';
 import { DELIVERY_MODE_OPTIONS } from '../../utils/storeDelivery.js';
 import { toStoreManagerImagePayload, toStoreManagerProductPayload, toStoreManagerVariantPayload, validateStoreManagerProductForm } from './storeManagerProductForm.js';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import SafeProductImage from '../../components/SafeProductImage/SafeProductImage';
 import PasswordField from '../../components/PasswordField.jsx';
 import './StoreManagerPortal.css';

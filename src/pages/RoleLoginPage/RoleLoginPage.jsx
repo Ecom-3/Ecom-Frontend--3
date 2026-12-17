@@ -5,7 +5,7 @@ import { AppContext } from '../../context/AppContext';
 import { orgAccessService, teamLandingPath } from '../../services/orgAccessService';
 import { STAFF_ROLES } from '../../config/accessControl';
 import PasswordField from '../../components/PasswordField.jsx';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import './RoleLoginPage.css';
 
 const RoleLoginPage = () => {

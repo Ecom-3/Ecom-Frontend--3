@@ -20,8 +20,8 @@ import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { useAnimatedPlaceholder } from '../../hooks/useAnimatedPlaceholder';
 import { getAllCustomerNotifications, normalizeNotification } from '../../services/notificationApi';
-import logo from '../../assets/images/logo.png';
-import mangoPickleImg from '../../assets/images/mango_pickle_jar.png';
+import logo from '../../assets/images/logo-128.webp';
+import mangoPickleImg from '../../assets/images/mango_pickle_jar.webp';
 import './HomeHeaderBanner.css';
 
 const HomeHeaderBanner = () => {
@@ -59,7 +59,7 @@ const HomeHeaderBanner = () => {
       {/* Top Main Navigation Header Row matching screenshot */}
       <Box className="banner-top-row">
         <Box className="banner-brand-left">
-          <img src={logo} alt="pickles & more" className="banner-brand-logo" onClick={() => navigate('/home')} />
+          <img src={logo} alt="Pickles & Spices home" className="banner-brand-logo" width="128" height="85" decoding="async" role="link" tabIndex={0} aria-label="Ahaara home" onClick={() => navigate('/home')} onKeyDown={(event) => { if (event.key === 'Enter') navigate('/home'); }} />
           <Box className="user-greeting-location">
             <Typography className="banner-user-name">Hi, Kalyan</Typography>
             <Box className="banner-location-selector" onClick={() => navigate('/address-map')}>
@@ -74,6 +74,7 @@ const HomeHeaderBanner = () => {
         <Box className="banner-search-bar">
           <InputBase
             placeholder={animatedPlaceholder}
+            inputProps={{ 'aria-label': 'Search products' }}
             value={homeSearchQuery}
             onChange={(e) => setHomeSearchQuery(e.target.value)}
             className="banner-search-input"
@@ -136,7 +137,7 @@ const HomeHeaderBanner = () => {
       {/* Hero Banner Section matching screenshot layout */}
       <Box className="banner-hero-card">
         <Box className="hero-text-side">
-          <Typography className="hero-main-title">
+          <Typography component="h1" className="hero-main-title">
             Authentic Pickles, Premium<br />Spices &amp; Traditional Flavours
           </Typography>
 
@@ -146,7 +147,7 @@ const HomeHeaderBanner = () => {
         </Box>
 
         <Box className="hero-image-side">
-          <img src={mangoPickleImg} alt="Pickles & Spices Jar" className="hero-jar-img" />
+          <img src={mangoPickleImg} alt="Pickles & Spices Jar" className="hero-jar-img" width="1024" height="1024" decoding="async" />
 
           <Box className="trusted-badge-seal">
             <Typography className="trusted-word">TRUSTED BY</Typography>

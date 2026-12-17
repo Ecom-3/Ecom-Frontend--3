@@ -13,6 +13,13 @@
   overflow-x: hidden;
 }
 
+.home-campaign-skeleton {
+  height: clamp(145px, 15vw, 190px);
+  margin: 10px 4vw;
+  border-radius: 10px;
+  background: #eef3f0;
+}
+
 .home-search-controls {
   margin: -4px 0 18px;
 }

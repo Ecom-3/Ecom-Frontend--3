@@ -11,7 +11,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { deliveryAction, requestDeliveryOtp, saveMyDeliveryLocation } from '../../services/deliveryPartnerApi';
 import { openStreetMapDirectionsUrl, reverseGeocodeOpenStreetMap } from '../../services/openStreetMapService';
 import DeliveryRouteMap from '../../components/DeliveryRouteMap.jsx';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import './DeliveryNavigationPage.css';
 import { deliveryAddressOf, distanceKm, navigationPrerequisiteMessage, resolveDeliveryDestination, validCoordinates } from './deliveryNavigation.js';
 

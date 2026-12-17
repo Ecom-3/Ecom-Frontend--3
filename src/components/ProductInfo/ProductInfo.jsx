@@ -136,6 +136,23 @@ const ProductInfo = () => {
     image: '',
     variants: [],
   };
+  useEffect(() => {
+    if (productLoading || !catalogProduct?.title) return;
+    const title = `${catalogProduct.title} | Ahaara`;
+    document.title = title;
+    const description = String(catalogProduct.description || catalogProduct.subtitle || `Shop ${catalogProduct.title} from Ahaara.`).slice(0, 160);
+    let descriptionMeta = document.head.querySelector('meta[name="description"]');
+    if (!descriptionMeta) {
+      descriptionMeta = document.createElement('meta');
+      descriptionMeta.name = 'description';
+      document.head.appendChild(descriptionMeta);
+    }
+    descriptionMeta.content = description;
+    const openGraphTitle = document.head.querySelector('meta[property="og:title"]');
+    const openGraphDescription = document.head.querySelector('meta[property="og:description"]');
+    if (openGraphTitle) openGraphTitle.content = title;
+    if (openGraphDescription) openGraphDescription.content = description;
+  }, [catalogProduct?.description, catalogProduct?.subtitle, catalogProduct?.title, productLoading]);
   const variantOptions = (Array.isArray(product.variants) ? product.variants : []).map((variant) => ({ ...variant, label: variantChoiceLabel(variant) || variant.label || variant.name || '' })).filter((variant) => variant.label);
   const effectiveVariantId = variantOptions.some((variant) => (variant.variantId || variant.id) === selectedVariantId) ? selectedVariantId : variantOptions[0]?.variantId || variantOptions[0]?.id || '';
   const selectedVariant = variantOptions.find((variant) => (variant.variantId || variant.id) === effectiveVariantId) || variantOptions[0];
@@ -277,7 +294,7 @@ const ProductInfo = () => {
         {productError && <Typography role="alert" color="error">Product details could not be loaded: {productError}</Typography>}
         {/* Main Product Image Banner */}
         <Box className="product-banner-wrap">
-          <SafeProductImage src={productImages.length > 0 ? productImages[selectedImageIndex] : ''} alt={`${product.title} product`} className="product-main-img" onFallback={setImageFallbackSrc} />
+          <SafeProductImage src={productImages.length > 0 ? productImages[selectedImageIndex] : ''} alt={`${product.title} product`} className="product-main-img" onFallback={setImageFallbackSrc} width={600} height={600} loading="eager" fetchPriority="high" />
           {stock?.state === 'out' && <Box className="product-stock-image-badge" role="status">Out of stock</Box>}
           <Typography className="product-image-status" aria-live="polite">{imageFallbackSrc === productImages[selectedImageIndex] ? 'This image could not be loaded; showing a fallback.' : imagesLoading ? 'Loading product images...' : currentImageResult?.error ? 'Product images could not be loaded; showing the available fallback.' : !imageList.length ? 'Product image unavailable; showing a placeholder.' : ''}</Typography>
           <Box className="carousel-dots">

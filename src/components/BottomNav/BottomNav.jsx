@@ -17,18 +17,18 @@ const BottomNav = () => {
   const isActive = (path) => location.pathname === path ? 'active' : '';
 
   return (
-    <Box className="bottom-nav-container">
-      <Box role="button" tabIndex={0} className={`nav-item ${isActive('/home')}`} onClick={goHome} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); goHome(); } }}>
-        <HomeOutlinedIcon className="nav-icon" />
+    <Box component="nav" aria-label="Main" className="bottom-nav-container">
+      <Box component="button" type="button" aria-current={isActive('/home') ? 'page' : undefined} className={`nav-item ${isActive('/home')}`} onClick={goHome}>
+        <HomeOutlinedIcon className="nav-icon" aria-hidden="true" />
         <Typography className="nav-text">{t('home')}</Typography>
       </Box>
-      <Box className={`nav-item ${isActive('/categories')}`} onClick={() => navigate('/categories')}>
-        <GridViewOutlinedIcon className="nav-icon" />
+      <Box component="button" type="button" aria-current={isActive('/categories') ? 'page' : undefined} className={`nav-item ${isActive('/categories')}`} onClick={() => navigate('/categories')}>
+        <GridViewOutlinedIcon className="nav-icon" aria-hidden="true" />
         <Typography className="nav-text">{t('categories')}</Typography>
       </Box>
       {isLoggedIn && (
-        <Box className={`nav-item ${isActive('/profile')}`} onClick={() => navigate('/profile')}>
-          <PersonOutlineOutlinedIcon className="nav-icon" />
+        <Box component="button" type="button" aria-current={isActive('/profile') ? 'page' : undefined} className={`nav-item ${isActive('/profile')}`} onClick={() => navigate('/profile')}>
+          <PersonOutlineOutlinedIcon className="nav-icon" aria-hidden="true" />
           <Typography className="nav-text">{t('profile')}</Typography>
         </Box>
       )}

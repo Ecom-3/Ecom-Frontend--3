@@ -5,7 +5,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
-import pickleJarImg from '../../assets/images/pickel-removebg-preview.png';
+import pickleJarImg from '../../assets/images/pickel-removebg-preview.webp';
 import './CartAddedPopover.css';
 import { cleanDisplayText } from '../../utils/textEncoding';
 import SafeProductImage from '../SafeProductImage/SafeProductImage';

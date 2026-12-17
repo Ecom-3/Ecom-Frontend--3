@@ -11,7 +11,7 @@ import Header from '../../components/Header/Header';
 import BottomNav from '../../components/BottomNav/BottomNav';
 import ProductCard from '../../components/ProductCard/ProductCard';
 import { AppContext } from '../../context/AppContext';
-import pickleJarImg from '../../assets/images/pickel-removebg-preview.png';
+import pickleJarImg from '../../assets/images/pickel-removebg-preview.webp';
 import { cancelOrder, getOrder, getOrderItems, isOrderServiceUnavailable, normalizeOrder } from '../../services/orderApi';
 import { getPaymentByOrder, isPaymentServiceUnavailable, normalizePayment } from '../../services/paymentApi';
 import OrderDocuments from '../../components/OrderDocuments';

@@ -1,8 +1,8 @@
 import { Box, Button, Link, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
-import logo from "../../assets/images/logo.png";
-import splashImage from "../../assets/images/splash-image.png";
+import logo from "../../assets/images/logo-128.webp";
+import splashImage from "../../assets/images/splash-image.webp";
 
 import "./Introduction.css";
 

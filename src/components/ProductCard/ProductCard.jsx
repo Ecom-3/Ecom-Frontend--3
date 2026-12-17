@@ -6,7 +6,8 @@ import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { getCachedStoreDeliveryQuote } from '../../services/catalogApi';
 import { deliverySummary } from '../../utils/storeDelivery';
-import fallbackProductImage from '../../assets/images/mango_pickle_jar.png';
+import fallbackProductImage from '../../assets/images/mango_pickle_jar.webp';
+import SafeProductImage from '../SafeProductImage/SafeProductImage';
 import './ProductCard.css';
 import { getPublicInventoryAvailability } from '../../services/inventoryApi';
 import { loadProductStock } from '../../utils/productStock.js';
@@ -19,7 +20,6 @@ const ProductCard = ({ title, weight, price, image, ...details }) => {
   const navigate = useNavigate();
   const { cartItems, addToCart, updateQuantity, setSelectedProduct, wishlistItems, toggleWishlist, formatCurrency, sameCatalogItem, addresses, selectedLocation, catalogStores, t, user, cartLoading } = useContext(AppContext);
   const cardImage = image || '';
-  const [imageSrc, setImageSrc] = useState(cardImage || fallbackProductImage);
   const productVariants = (Array.isArray(details.variants) && details.variants.length ? details.variants : [details.selectedVariant || details]).filter((variant) => variant?.active !== false);
   const productVariantsRef = useRef(productVariants);
   useEffect(() => { productVariantsRef.current = productVariants; }, [productVariants]);
@@ -89,10 +89,6 @@ const ProductCard = ({ title, weight, price, image, ...details }) => {
       .catch(() => { if (!ignore) setCardQuote({ scope: quoteScope, value: null }); });
     return () => { ignore = true; };
   }, [isGlobalOffer, inView, details.deliveryQuote, details.storeId, store?.id, customerLat, customerLng, quoteScope]);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setImageSrc(cardImage || fallbackProductImage);
-  }, [cardImage]);
   const quote = details.deliveryQuote || (cardQuote?.scope === quoteScope ? cardQuote.value : null);
   const primaryMethod = quote?.methods?.find((method) => method.deliveryType === quote.selectedDeliveryMethod) || quote?.methods?.[0];
   const estimate = details.deliveryEstimate;
@@ -157,11 +153,16 @@ const ProductCard = ({ title, weight, price, image, ...details }) => {
   return (
     <Box ref={cardRef} className="product-card" onClick={handleCardClick} style={{ cursor: 'pointer' }}>
       <Box className="product-image-container">
-        <img
-          src={imageSrc}
+        <SafeProductImage
+          src={cardImage}
           alt={title}
           className="product-card-img"
-          onError={() => setImageSrc(fallbackProductImage)}
+          fallback={fallbackProductImage}
+          width={512}
+          height={512}
+          sizes="(max-width: 640px) 50vw, 240px"
+          loading={details.imagePriority ? 'eager' : 'lazy'}
+          fetchPriority={details.imagePriority ? 'high' : 'auto'}
         />
         {details.available === false ? <Box className="product-stock-image-badge" role="status">Unavailable</Box> : currentStock?.state === 'out' && <Box className="product-stock-image-badge" role="status">Out of stock</Box>}
         {currentStock?.state === 'available' && currentStock.lowStock && <Box className="product-stock-image-badge low" role="status">Only a few available</Box>}
@@ -175,7 +176,7 @@ const ProductCard = ({ title, weight, price, image, ...details }) => {
       </Box>
       <Box className="product-info">
         <Typography className="product-title">{title}</Typography>
-        {(store?.name || details.storeName || details.store) && <Typography className="product-store-line">{store?.name || details.storeName || details.store}</Typography>}
+        {store?.name || details.storeName || details.store ? <Typography className="product-store-line">{store?.name || details.storeName || details.store}</Typography> : <Typography className="product-store-line" aria-hidden="true">&nbsp;</Typography>}
         <Typography className="product-delivery-line">{deliveryLine}</Typography>
         {details.offerType==='Buy X Get Y'&&<Chip size="small" color="success" label={`Buy ${details.buyQuantity||1}, get ${details.freeQuantity||1} free`} sx={{my:.5}}/>}
         <Box className="product-actions">

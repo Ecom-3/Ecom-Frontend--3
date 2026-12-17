@@ -1,5 +1,5 @@
 import { Box, Typography } from '@mui/material';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import './BrandLoader.css';
 
 const sizes = { small:38,medium:58,large:82 };

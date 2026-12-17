@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /team-login
+Disallow: /store-manager/
+Disallow: /delivery/
+Disallow: /profile
+Disallow: /cart
+Disallow: /checkout
+Disallow: /checkout-group/
+Disallow: /payment-options
+Disallow: /orders
+Disallow: /order
+Disallow: /order-details
+Disallow: /saved-addresses
+Disallow: /notifications
+
+Sitemap: https://ahaara.co/sitemap.xml

@@ -1,4 +1,4 @@
-﻿import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Alert, Box, Typography, Button, IconButton, Chip, Snackbar } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
@@ -9,7 +9,7 @@ import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import ProductCard from '../../components/ProductCard/ProductCard';
 import { AppContext } from '../../context/AppContext';
-import pickleJarImg from '../../assets/images/pickel-removebg-preview.png';
+import pickleJarImg from '../../assets/images/pickel-removebg-preview.webp';
 import SafeProductImage from '../../components/SafeProductImage/SafeProductImage';
 import { useLocation, useNavigate } from 'react-router-dom';
 import './CartPage.css';

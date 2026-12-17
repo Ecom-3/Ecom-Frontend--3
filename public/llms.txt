@@ -1,0 +1,15 @@
+# Ahaara
+
+> Ahaara is an Indian e-commerce store for authentic pickles, premium spices, masalas and traditional flavours.
+
+## Public pages
+
+- [Home](https://ahaara.co/home): Browse featured products, categories, offers and nearby stores.
+- [Categories](https://ahaara.co/categories): Browse product categories.
+- [Stores](https://ahaara.co/stores): Find stores and delivery options.
+- [About Ahaara](https://ahaara.co/about-us)
+- [Contact Ahaara](https://ahaara.co/contact-us)
+- [Privacy Policy](https://ahaara.co/privacy-policy)
+- [Terms and Conditions](https://ahaara.co/terms-conditions)
+
+Product availability, prices, delivery estimates and account-specific information are provided dynamically by the store services and may change.

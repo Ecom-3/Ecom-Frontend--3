@@ -1,4 +1,4 @@
-﻿import { storeManagerNavItems } from '../../config/storeManagerNavigation';
+import { storeManagerNavItems } from '../../config/storeManagerNavigation';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Autocomplete, Avatar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, InputBase, InputLabel, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
@@ -58,7 +58,7 @@ import { getAdminPayments, recordManualPendingPayment } from '../../services/pay
 import { openStreetMapEmbedUrl } from '../../services/openStreetMapService';
 import { DELIVERY_MODE_OPTIONS, GLOBAL_STORE_LISTING, isGlobalStore } from '../../utils/storeDelivery';
 import { bannerImageFor, categoryImageFor, productImageFor } from '../../services/categoryImages';
-import logo from '../../assets/images/logo.png';
+import logo from '../../assets/images/logo-128.webp';
 import BrandLoader from '../../components/BrandLoader/BrandLoader';
 import SafeProductImage from '../../components/SafeProductImage/SafeProductImage';
 import LocationMapPicker from '../../components/LocationMapPicker/LocationMapPicker';

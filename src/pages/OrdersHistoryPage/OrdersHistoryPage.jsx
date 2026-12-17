@@ -6,7 +6,7 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header/Header';
 import BottomNav from '../../components/BottomNav/BottomNav';
-import pickleJarImg from '../../assets/images/pickel-removebg-preview.png';
+import pickleJarImg from '../../assets/images/pickel-removebg-preview.webp';
 import { AppContext } from '../../context/AppContext';
 import { getCustomerOrderHistory, isOrderServiceUnavailable, normalizeOrder } from '../../services/orderApi';
 import './OrdersHistoryPage.css';

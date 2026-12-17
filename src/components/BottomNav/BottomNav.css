@@ -19,6 +19,10 @@
   cursor: pointer;
   width: 33.33%;
   transition: color 0.2s ease;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
 }
 
 .nav-item:hover {

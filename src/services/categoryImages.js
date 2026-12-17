@@ -1,20 +1,21 @@
-import traditionalPicklesImage from '../assets/images/traditional_pickles.png';
-import premiumDryFruitsImage from '../assets/images/dry_fruits.png';
-import freshVegetablesImage from '../assets/images/shop_categories.png';
-import freshNonVegImage from '../assets/images/best_sellers.png';
-import mangoPickleImage from '../assets/images/mango_pickle_jar.png';
-import garlicPickleImage from '../assets/images/garlic_pickle_jar.png';
-import lemonPickleImage from '../assets/images/lemon_pickle_jar.png';
-import homeSpicesImage from '../assets/images/home_spices.png';
-import wholeSpicesImage from '../assets/images/whole_spices.png';
-import redChilliPowderImage from '../assets/images/red_chilli_powder.png';
+import traditionalPicklesImage from '../assets/images/traditional_pickles.webp';
+import premiumDryFruitsImage from '../assets/images/dry_fruits.webp';
+import freshVegetablesImage from '../assets/images/shop_categories.webp';
+import freshNonVegImage from '../assets/images/best_sellers.webp';
+import mangoPickleImage from '../assets/images/mango_pickle_jar.webp';
+import garlicPickleImage from '../assets/images/garlic_pickle_jar.webp';
+import lemonPickleImage from '../assets/images/lemon_pickle_jar.webp';
+import homeSpicesImage from '../assets/images/home_spices-256.webp';
+import homeSpicesCategoryImage from '../assets/images/home_spices-160.webp';
+import wholeSpicesImage from '../assets/images/whole_spices.webp';
+import redChilliPowderImage from '../assets/images/red_chilli_powder.webp';
 
 const CATEGORY_IMAGES = {
   'traditional-pickles': traditionalPicklesImage,
   'premium-dry-fruits': premiumDryFruitsImage,
   'fresh-vegetables': freshVegetablesImage,
   'fresh-non-veg': freshNonVegImage,
-  'spices-seasonings': homeSpicesImage,
+  'spices-seasonings': homeSpicesCategoryImage,
 };
 
 const categoryKey = (category = {}) => String(category.slug || category.name || category.title || '')

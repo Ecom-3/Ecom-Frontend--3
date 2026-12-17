@@ -23,7 +23,7 @@ export default function BannerPage() {
     </Box>
     {catalogLoading && !banner ? <Box sx={{ p: 4 }}><CircularProgress aria-label="Loading banner" /></Box> : !banner ? <Box sx={{ p: 4 }}><Typography variant="h5">Banner unavailable</Typography></Box> : <>
       <Box sx={{ position: 'relative', minHeight: 260 }}>
-        <SafeProductImage src={banner.image || banner.mobileImage} alt={banner.name || banner.title} style={{ width: '100%', height: 300, objectFit: 'cover', display: 'block' }} />
+        <SafeProductImage src={banner.mobileImage || banner.image} alt={banner.name || banner.title} width={1200} height={450} loading="eager" fetchPriority="high" sizes="100vw" style={{ width: '100%', height: 300, objectFit: 'cover', display: 'block' }} />
         <Box sx={{ position: 'absolute', inset: 0, bgcolor: 'rgba(0,0,0,.45)', color: 'white', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', p: { xs: 3, md: 5 } }}>
           <Typography component="h1" variant="h4" fontWeight={700}>{banner.name || banner.title}</Typography>
           <Typography sx={{ mt: 1 }}>{banner.description}</Typography>

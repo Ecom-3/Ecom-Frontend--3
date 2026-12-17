@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header/Header';
 import BottomNav from '../../components/BottomNav/BottomNav';
 import { AppContext } from '../../context/AppContext';
-import pickleJarImg from '../../assets/images/pickel-removebg-preview.png';
+import pickleJarImg from '../../assets/images/pickel-removebg-preview.webp';
 import { getCustomerOrders, isOrderServiceUnavailable, normalizeOrder, ORDER_STATUSES } from '../../services/orderApi';
 import './OrdersListPage.css';
 

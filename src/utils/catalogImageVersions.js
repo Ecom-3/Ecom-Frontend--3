@@ -1,0 +1,16 @@
+export const catalogImageVersions = {
+  'catalog-blended-masalas': { tiny: '1d1e1d4cc329', small: 'bb7a819da811', large: 'a3b33f5f6398' },
+  'catalog-chutney-powders': { tiny: '1d1e1d4cc329', small: 'bb7a819da811', large: 'a3b33f5f6398' },
+  'catalog-cooking-essentials': { tiny: '746f0ba6acd4', small: '259a0f099655', large: '213af2631430' },
+  'catalog-curry-powders': { tiny: '1d1e1d4cc329', small: 'bb7a819da811', large: 'a3b33f5f6398' },
+  'catalog-ground-spices': { tiny: '06482cb18aba', small: '25228475ec11', large: '35209a6ba2de' },
+  'catalog-organic-spices': { tiny: 'd754eb8d1170', small: 'f610ebc3a504', large: 'f0684611811e' },
+  'catalog-pickle-masalas': { tiny: '3496f70b615f', small: '04b060b4a8c1', large: 'ce332ca01c1c' },
+  'catalog-pickles': { tiny: 'bd50fc1a430f', small: 'f8180d399b1e', large: '857f66752d25' },
+  'catalog-rasam-lentil-mixes': { tiny: 'd754eb8d1170', small: 'f610ebc3a504', large: 'f0684611811e' },
+  'catalog-regional-spice-blends': { tiny: '1d1e1d4cc329', small: 'bb7a819da811', large: 'a3b33f5f6398' },
+  'catalog-rice-biryani-blends': { tiny: '1d1e1d4cc329', small: 'bb7a819da811', large: 'a3b33f5f6398' },
+  'catalog-snack-seasonings': { tiny: 'acb83a7dc496', small: '424180b0211a', large: '4db863736ab3' },
+  'catalog-tea-beverage-blends': { tiny: '1d1e1d4cc329', small: 'bb7a819da811', large: 'a3b33f5f6398' },
+  'catalog-whole-spices': { tiny: 'd754eb8d1170', small: 'f610ebc3a504', large: 'f0684611811e' },
+};

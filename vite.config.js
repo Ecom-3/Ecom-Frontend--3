@@ -14,7 +14,16 @@ export default defineConfig(({ mode }) => {
     port: 55174,
     strictPort: true,
 
-    proxy: createServiceProxy(BACKEND_URL),
+    proxy: {
+      ...createServiceProxy(BACKEND_URL),
+      '/uploads/banners': { target: env.VITE_CATALOG_MEDIA_URL || 'http://localhost:58089', changeOrigin: true },
+    },
+  },
+  preview: {
+    proxy: {
+      ...createServiceProxy(BACKEND_URL),
+      '/uploads/banners': { target: env.VITE_CATALOG_MEDIA_URL || 'http://localhost:58089', changeOrigin: true },
+    },
   },
   };
 });
