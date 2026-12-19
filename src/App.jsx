@@ -63,7 +63,16 @@ function App() {
   return (
     <div className="app-container">
       <div className="mobile-screen-wrapper">
-        <Suspense fallback={<div className="route-loading" role="status" aria-live="polite">Loading page…</div>}>
+        <Suspense fallback={
+          <div className="route-loading" role="status" aria-live="polite">
+            <div className="route-loading__card">
+              <span className="route-loading__mark" aria-hidden="true">A</span>
+              <span className="route-loading__spinner" aria-hidden="true" />
+              <strong className="route-loading__brand">Ahaara</strong>
+              <span className="route-loading__message">Getting your page ready</span>
+            </div>
+          </div>
+        }>
           <Outlet />
         </Suspense>
       </div>
