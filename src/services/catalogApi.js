@@ -8,7 +8,9 @@ const buildQueryString = (params = {}) => {
     if (value === undefined || value === null || value === '') return;
     search.append(key, String(value));
   });
-  const query = search.toString();
+  // Preserve Spring Data's comma-separated sort syntax through the production
+  // reverse proxy, which rejects percent-encoded commas in query values.
+  const query = search.toString().replace(/%2C/gi, ',');
   return query ? `?${query}` : '';
 };
 
@@ -117,7 +119,8 @@ export const getStoreProducts = async (storeId, params = {}) => {
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
   });
-  return request(`/api/v1/store-products${query.toString() ? `?${query.toString()}` : ''}`, { auth: true });
+  const queryString = query.toString().replace(/%2C/gi, ',');
+  return request(`/api/v1/store-products${queryString ? `?${queryString}` : ''}`, { auth: true });
 };
 export const getPublicStoreProducts = async (storeId, params = {}) => {
   const query = new URLSearchParams();
@@ -125,7 +128,8 @@ export const getPublicStoreProducts = async (storeId, params = {}) => {
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
   });
-  return request('/api/v1/public/store-products' + (query.toString() ? '?' + query.toString() : ''), { auth: false });
+  const queryString = query.toString().replace(/%2C/gi, ',');
+  return request('/api/v1/public/store-products' + (queryString ? '?' + queryString : ''), { auth: false });
 };
 export const createStoreProduct = async (data) => request('/api/v1/store-products', { method:'POST', body:JSON.stringify(data) });
 export const updateStoreProduct = async (id, data) => request(`/api/v1/store-products/${encodeURIComponent(id)}`, { method:'PUT', body:JSON.stringify(data) });

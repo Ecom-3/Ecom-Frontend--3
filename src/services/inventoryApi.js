@@ -10,7 +10,9 @@ const buildQueryString = (params = {}) => {
     if (value === undefined || value === null || value === '') return;
     search.append(key, String(value));
   });
-  const query = search.toString();
+  // Keep Spring's sort delimiter literal. The production Caddy route returns
+  // 404 for query values containing an encoded comma (%2C).
+  const query = search.toString().replace(/%2C/gi, ',');
   return query ? `?${query}` : '';
 };
 const request = (path, options = {}) => apiRequest(INVENTORY_BASE_URL, path, options);
