@@ -1,6 +1,7 @@
 import { lazy, Suspense, useContext, useEffect } from 'react';
 import { Outlet, useLocation } from "react-router-dom";
 import { AppContext } from './context/AppContext';
+import BrandLoader from './components/BrandLoader/BrandLoader';
 import "./App.css";
 
 const LocationSelectionModal = lazy(() => import('./components/LocationSelectionModal/LocationSelectionModal'));
@@ -63,7 +64,7 @@ function App() {
   return (
     <div className="app-container">
       <div className="mobile-screen-wrapper">
-        <Suspense fallback={<div className="route-loading" role="status" aria-live="polite">Loading page…</div>}>
+        <Suspense fallback={<BrandLoader size="large" fullScreen label="Loading page..." />}>
           <Outlet />
         </Suspense>
       </div>
