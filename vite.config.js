@@ -20,6 +20,9 @@ export default defineConfig(({ mode }) => {
     },
   },
   preview: {
+    host: '127.0.0.1',
+    port: 55174,
+    strictPort: true,
     proxy: {
       ...createServiceProxy(BACKEND_URL),
       '/uploads/banners': { target: env.VITE_CATALOG_MEDIA_URL || 'http://localhost:58089', changeOrigin: true },

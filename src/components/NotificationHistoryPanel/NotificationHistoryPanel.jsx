@@ -81,7 +81,7 @@ const NotificationHistoryPanel = ({ orderId, order, customerId, formatDateTime }
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, customerId, order]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

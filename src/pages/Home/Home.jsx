@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { balancedStoreProductPreview, uniqueStoreProductListings, uniqueCatalogProducts } from '../../utils/storeProductListings';
 import { Box, Typography, Button, Chip } from '@mui/material';
 import SearchOffOutlinedIcon from '@mui/icons-material/SearchOffOutlined';
@@ -28,7 +28,6 @@ import { filterAndSortProducts, prepareBrowseProduct, parseDeliveryEstimate } fr
 import { useBrowseDeliveryQuotes } from '../../hooks/useBrowseDeliveryQuotes';
 import { useOrderableStores } from '../../hooks/useOrderableStores';
 import { getProductReviewsBatch } from '../../services/reviewApi';
-import { getCurrentDeliveryLocation } from '../../services/deliveryLocationService.js';
 import './Home.css';
 import './HomeReference.css';
 
@@ -62,7 +61,6 @@ const Home = () => {
     t,
     userCity,
     selectedLocation,
-    saveSelectedLocation,
     addresses,
     setShowLocationModal,
     catalogProducts,
@@ -77,21 +75,6 @@ const Home = () => {
     setDeliveryMode,
     selectStore,
   } = useContext(AppContext);
-  const initialLocationRequest = useRef(null);
-  const currentLocationRef = useRef(selectedLocation);
-  useEffect(() => { currentLocationRef.current = selectedLocation; }, [selectedLocation]);
-  useEffect(() => {
-    if (selectedLocation) return undefined;
-    let active = true;
-    initialLocationRequest.current ||= getCurrentDeliveryLocation();
-    initialLocationRequest.current.then((place) => {
-      if (active && !currentLocationRef.current) saveSelectedLocation(place);
-    }).catch(() => {
-      // Keep the landing page open if the browser blocks location access.
-      // The header remains available for a manual location choice.
-    });
-    return () => { active = false; };
-  }, [selectedLocation, saveSelectedLocation, setShowLocationModal]);
   useEffect(() => {
     let active = true;
     const ids = catalogProducts.map((product) => product.productId || product.id).filter(Boolean);

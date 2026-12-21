@@ -1,4 +1,4 @@
-# Ahaara Frontend Performance Optimization Report
+﻿# Ahaara Frontend Performance Optimization Report
 
 ## Summary
 
@@ -72,3 +72,61 @@ The main JS entry is about 74.6% smaller raw and 71.7% smaller compressed. Vite 
 - Accessibility and page semantics: `src/components/BottomNav/BottomNav.jsx`, `src/components/BottomNav/BottomNav.css`, `src/components/BrandLoader/BrandLoader.jsx`, `src/components/CartAddedPopover/CartAddedPopover.jsx`, `src/components/CategoryNav/CategoryNav.jsx`, `src/components/Header/Header.jsx`, `src/components/HomeHeaderBanner/HomeHeaderBanner.jsx`, `src/components/ProductInfo/ProductInfo.jsx`, `src/pages/AdminWorkspace/AdminWorkspace.jsx`, `src/pages/BannerPage.jsx`, `src/pages/CartPage/CartPage.jsx`, `src/pages/CategoriesPage/CategoriesPage.jsx`, `src/pages/DeliveryNavigationPage/DeliveryNavigationPage.jsx`, `src/pages/DeliveryWorkspace/DeliveryWorkspace.jsx`, `src/pages/Introduction/Introduction.jsx`, `src/pages/LanguageSelectionPage/LanguageSelectionPage.jsx`, `src/pages/Login/Login.jsx`, `src/pages/OrderDetailViewPage/OrderDetailViewPage.jsx`, `src/pages/OrdersHistoryPage/OrdersHistoryPage.jsx`, `src/pages/OrdersListPage/OrdersListPage.jsx`, `src/pages/RoleLoginPage/RoleLoginPage.jsx`, `src/pages/StoreManager/StoreManagerPortal.jsx`, `src/pages/StoresListPage/StoresListPage.jsx`, and `src/index.css`.
 - New public metadata and assets: `public/robots.txt`, `public/sitemap.xml`, `public/llms.txt`, responsive catalog WebP variants, and resized WebP assets under `src/assets/images/`.
 - Lighthouse reports: `ahaara-home-mobile.html` and `ahaara-home-desktop.html` in this directory.
+## Production Investigation Update (2026-12-21)
+
+### Current live baseline supplied for this audit
+
+| Metric | Live baseline | Target |
+|---|---:|---:|
+| Performance | 37 | 90+ |
+| Accessibility | 100 | 100 |
+| Best Practices | 92 | 92+ |
+| SEO | 100 | 100 |
+| FCP | 0.4 s | — |
+| LCP | 10.4 s | < 2.5 s |
+| TBT | 950 ms | < 200 ms |
+| CLS | 0.038 | < 0.1 |
+| Speed Index | 5.3 s | — |
+| Total network payload | 12,718 KB | Reduce materially |
+
+A fresh PageSpeed Insights request was rate-limited (HTTP 429), so these are the supplied live values, not a new measurement. A direct live document fetch returned HTTP 200, approximately 0.77 s total on one request. Critically, the response contained Vite's development client (`@vite/client`) and `/src/main.jsx` instead of a built `/assets/index-*.js` entry. This is a production delivery configuration issue: the live host is serving the development server. The repository cannot change Caddy or the running host, but it now has a production preview start script on the existing frontend port.
+
+### Bundle findings from the local production build
+
+- 152 JavaScript chunks: 2,086.9 KB total raw across all routes; 39 CSS chunks: 258.6 KB raw.
+- Initial JS entry: 510.4 KB raw / 173.37 KB gzip (Vite display: 522.62 KB / 173.37 KB). This remains a sizeable entry and Vite retains its >500 KB advisory.
+- Largest deferred chunks include delivery-partner location (353.2 KB), admin workspace (296.2 KB), and Leaflet (144.8 KB). Admin and delivery modules are not pulled into the home route's initial bundle because route splitting is already present.
+- The Lighthouse estimate of 8,567 KB minification savings does not match the actual generated JavaScript size. It was not used as a basis for deleting dependencies or features.
+
+### Changes in this audit
+
+- `scripts/preview.js`, `package.json`, `vite.config.js`: added a production start command that launches Vite preview plus the existing local payment helper, serves the built app on `127.0.0.1:55174`, and retains the current service proxy configuration. No Caddy or production host files were changed.
+- `src/components/CampaignCarousel/CampaignCarousel.jsx`: renders the existing desktop banner URL by default and uses the existing mobile URL only below 768 px when distinct. This avoids requesting the mobile asset on desktop; first-banner eager loading and high fetch priority remain.
+- `src/pages/Home/Home.jsx`: removed automatic geolocation/reverse-geocoding on page entry. The existing user-initiated location picker remains available.
+- `index.html`: makes the existing Poppins stylesheet non-render-blocking and includes a no-JavaScript stylesheet fallback. The URL is unchanged.
+- `src/components/NotificationHistoryPanel/NotificationHistoryPanel.jsx`: corrected the notification loader callback dependencies found by the full lint run.
+
+### Validation and remaining limits
+
+- `npm run build`: passed; 1,879 modules transformed.
+- `npm run lint`: passed with no diagnostics.
+- `git diff --check`: passed.
+- Production preview smoke check: `/home` and `/admin/dashboard` both returned HTTP 200; response HTML referenced a built JS asset and did not contain `@vite/client`.
+- No new mobile or desktop Lighthouse run was possible in this local environment. The PSI API was rate-limited and a local Lighthouse browser executable was unavailable. Therefore no post-change performance scores, LCP, main-thread, or network-waterfall improvements are claimed.
+- The live 725 KB banner API response embeds a base64 image and took about 2.18 s in a direct request; the products API took about 4.29 s. These are backend/API delivery bottlenecks and cannot be fixed safely by changing frontend URLs or image storage under the stated constraints.
+- Browser QA of authenticated customer/admin flows was not performed in this pass. Their code and API contracts were not changed. The production preview smoke check validates only static route fallback/entry delivery.
+- Existing canonical, API, payment, integration, product, and banner URLs were not edited; Google Drive and existing banner URL handling remain in place.
+
+### Manual production switch (after deploying this repository)
+
+On the server, in the frontend checkout, build the static bundle and replace the PM2 development process with the production start script:
+
+```bash
+npm ci
+npm run build
+pm2 delete ahaara-frontend
+pm2 start npm --name ahaara-frontend -- start
+pm2 save
+```
+
+This script binds the preview app to `127.0.0.1:55174`, the existing local payment helper to port 3001, and uses the existing Vite proxy configuration for backend routes. Keep the current Caddy routing unchanged. Confirm the Caddy upstream still points to port 55174, then verify the live HTML references `/assets/index-*.js` and no longer contains `@vite/client`. This is a deployment instruction only; no server was changed by this audit.
