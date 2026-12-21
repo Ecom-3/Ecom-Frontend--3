@@ -268,7 +268,7 @@ const PaymentOptions = () => {
     return '';
   };
 
-  const createOrLoadOrder = async (retrySaved = false) => {
+  const createOrLoadOrder = async (retrySaved = false, paymentMethod = '') => {
     if (existingOrderId) return normalizeOrder(await getOrder(existingOrderId));
     if (retrySaved) {
       const storeId = resolveCheckoutStoreId({ activeCart, checkout, cartItems });
@@ -332,6 +332,7 @@ const PaymentOptions = () => {
             couponCode: checkout.coupon || '',
             promotionLocation: promotionLocationFor(checkout),
             paymentStatus: 'PENDING',
+            paymentMethod,
           }));
           return {
             ...order,
@@ -394,6 +395,7 @@ const PaymentOptions = () => {
         couponCode: checkout.coupon || '',
         promotionLocation: promotionLocationFor(checkout),
         paymentStatus: 'PENDING',
+        paymentMethod,
       }));
       return {
         ...createdOrder,
@@ -497,7 +499,7 @@ const PaymentOptions = () => {
       setStatus('submitting');
       setError('');
       try {
-        const order = await createOrLoadOrder(retrySaved);
+        const order = await createOrLoadOrder(retrySaved, selectedPaymentMethod);
         const payableAmount = Number(order.totalAmount || order.total || summary.total || 0);
         if (!order.id || !(payableAmount > 0)) throw new Error('Order Service did not return a valid saved order.');
         let pendingPayment = null;
@@ -602,7 +604,7 @@ const PaymentOptions = () => {
       if (!isCashOnDelivery) {
         await requirePaymentProcessing(getPaymentCapabilities);
       }
-      const order = submittedOrder = await createOrLoadOrder(retrySaved);
+      const order = submittedOrder = await createOrLoadOrder(retrySaved, paymentMethod);
       if (!order.id) throw new Error('Order Service did not return an order ID.');
       const payableAmount = Number(order.totalAmount || order.total || 0);
       if (!(payableAmount > 0)) throw new Error('Order Service did not return a valid order total.');

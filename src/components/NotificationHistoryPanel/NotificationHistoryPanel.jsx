@@ -5,6 +5,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
 import {
   getNotificationsByOrder,
+  getNotificationsByCustomer,
   isNotificationServiceUnavailable,
   normalizeNotification,
   sendNotification,
@@ -17,7 +18,22 @@ const statusColor = {
   FAILED: 'error',
   CANCELLED: 'default',
 };
-const customerVisibleTypes = new Set(['ORDER_CONFIRMED', 'PAYMENT_FAILED']);
+const customerVisibleTypes = new Set(['ORDER_CONFIRMED', 'ORDER_CANCELLED', 'PAYMENT_FAILED']);
+
+const notificationPreview = (notification) => {
+  const type = String(notification.notificationType || '').toUpperCase();
+  const summaries = {
+    ORDER_CONFIRMED: 'Your order is confirmed. We are preparing it.',
+    ORDER_CANCELLED: 'Your order has been cancelled. See your email for refund details, if applicable.',
+    PAYMENT_FAILED: 'We could not confirm your payment. You can retry payment from your order.',
+  };
+  if (summaries[type]) return summaries[type];
+  const message = String(notification.message || '').trim();
+  // Notification history can contain the full HTML email body. Never display
+  // that markup as customer-facing text; keep a short fallback instead.
+  if (/<(?:!doctype|html|body|table|tr|td|p|div)\b/i.test(message)) return 'There is an update for your order.';
+  return message || 'There is an update for your order.';
+};
 
 const formatDate = (value, formatDateTime) => {
   if (!value) return 'Not sent yet';
@@ -26,7 +42,7 @@ const formatDate = (value, formatDateTime) => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 };
 
-const NotificationHistoryPanel = ({ orderId, order, formatDateTime }) => {
+const NotificationHistoryPanel = ({ orderId, order, customerId, formatDateTime }) => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [sendingId, setSendingId] = useState('');
@@ -49,8 +65,13 @@ const NotificationHistoryPanel = ({ orderId, order, formatDateTime }) => {
     setLoading(true);
     setError('');
     try {
-      const response = await getNotificationsByOrder(orderId, 0, 20);
-      const backend = (response?.content || []).map(normalizeNotification)
+      const ownsOrder = customerId && order?.customerId && String(customerId) === String(order.customerId);
+      const response = ownsOrder
+        ? await getNotificationsByCustomer(customerId, 0, 100)
+        : await getNotificationsByOrder(orderId, 0, 20);
+      const rows = Array.isArray(response) ? response : response?.content || [];
+      const backend = rows.map(normalizeNotification)
+        .filter((notification) => String(notification.orderId) === String(orderId))
         .filter((notification) => customerVisibleTypes.has(notification.notificationType));
       setNotifications(backend);
     } catch (apiError) {
@@ -104,7 +125,7 @@ const NotificationHistoryPanel = ({ orderId, order, formatDateTime }) => {
                 <Typography className="notification-subject">{notification.subject}</Typography>
                 <Chip size="small" color={statusColor[notification.status] || 'default'} label={notification.status} />
               </Box>
-              <Typography className="notification-message">{notification.message}</Typography>
+              <Typography className="notification-message">{notificationPreview(notification)}</Typography>
               <Typography className="notification-meta">{notification.channel} {notification.recipient ? `to ${notification.recipient}` : 'to customer'} - {formatDate(notification.sentAt || notification.createdAt, formatDateTime)}</Typography>
             </Box>
             {notification.status === 'PENDING' && (

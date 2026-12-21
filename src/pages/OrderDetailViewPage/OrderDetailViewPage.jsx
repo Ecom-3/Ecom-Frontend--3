@@ -283,7 +283,7 @@ const OrderDetailViewPage = () => {
           <Box className="info-detail-row"><HomeOutlinedIcon className="info-row-icon" /><Box className="info-col"><Typography className="info-label-sub">Delivery Address</Typography><Typography className="info-value-bold">{deliveryAddress || 'Unavailable'}</Typography></Box></Box>
         </Box>
 
-        <NotificationHistoryPanel orderId={order.id} order={order} formatDateTime={formatDateTime} />
+        <NotificationHistoryPanel orderId={order.id} order={order} customerId={user?.id} formatDateTime={formatDateTime} />
 
         <Box className="total-order-card">
           <Box className="price-top-row">
