@@ -7,6 +7,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#087454" />
   <meta name="description" content="Shop authentic pickles, premium spices and traditional flavours from Ahaara. Browse quality products and order from stores near you." />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Telugu', sans-serif !important; }
+    html, body, #root { width: 100%; height: 100%; overflow: hidden; font-family: 'Poppins', 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Telugu', sans-serif !important; }
+    .app-container { background-color: #fbfbfb; display: flex; flex-direction: column; width: 100%; height: 100vh; overflow: hidden; }
+    .mobile-screen-wrapper { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; }
+    .brand-loader { align-content: center; place-items: center; gap: 10px; min-height: 140px; display: grid; color: #52635b; }
+    .brand-loader img { object-fit: contain; animation: 1.8s ease-in-out infinite brand-loader-spin, 1.8s ease-in-out infinite brand-loader-pulse; }
+    .brand-loader p { font-size: 13px; font-weight: 600; }
+    .brand-loader-full { z-index: 1500; backdrop-filter: blur(3px); background: #f7faf8f0; min-height: 100vh; position: fixed; inset: 0; }
+    @keyframes brand-loader-spin { 0% { transform: rotate(0); } 70%, to { transform: rotate(360deg); } }
+    @keyframes brand-loader-pulse { 0%, to { opacity: .72; } 50% { opacity: 1; } }
+  </style>
   <link rel="canonical" href="https://ahaara.co/home" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Ahaara | Authentic Pickles, Premium Spices &amp; Traditional Flavours" />

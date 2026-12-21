@@ -53,6 +53,6 @@ export const checkoutErrorMessage = (reason) => {
     if (details) return `${reason.payload.message || 'Checkout validation failed'}: ${details}`;
   }
   if (typeof reason?.payload?.message === 'string' && reason.payload.message.trim()) return reason.payload.message;
-  if (reason?.name === 'TypeError' || Number(reason?.status) >= 500) return 'We couldn’t complete checkout just now. Please try again shortly.';
+  if (reason?.name === 'TypeError' || Number(reason?.status) >= 500) return 'The checkout service may be unavailable. Please try again shortly.';
   return reason?.message || 'Payment could not be completed.';
 };

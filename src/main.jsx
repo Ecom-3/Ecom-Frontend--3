@@ -4,7 +4,6 @@ import { createTheme, ThemeProvider } from '@mui/material/styles';
 const brandTheme = createTheme({ palette: { primary: { main: '#087454', dark: '#065d43' }, secondary: { main: '#087454' } } });
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from "react-router-dom";
-import './index.css'
 import router from './router.jsx';
 
 import { AppProvider } from './context/AppContext';

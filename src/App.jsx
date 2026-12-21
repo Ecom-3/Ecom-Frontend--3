@@ -2,7 +2,6 @@ import { lazy, Suspense, useContext, useEffect } from 'react';
 import { Outlet, useLocation } from "react-router-dom";
 import { AppContext } from './context/AppContext';
 import BrandLoader from './components/BrandLoader/BrandLoader';
-import "./App.css";
 
 const LocationSelectionModal = lazy(() => import('./components/LocationSelectionModal/LocationSelectionModal'));
 const CartDrawer = lazy(() => import('./components/CartDrawer/CartDrawer'));

@@ -130,3 +130,53 @@ pm2 save
 ```
 
 This script binds the preview app to `127.0.0.1:55174`, the existing local payment helper to port 3001, and uses the existing Vite proxy configuration for backend routes. Keep the current Caddy routing unchanged. Confirm the Caddy upstream still points to port 55174, then verify the live HTML references `/assets/index-*.js` and no longer contains `@vite/client`. This is a deployment instruction only; no server was changed by this audit.
+
+## Final Audit Update (2026-12-21)
+
+### Scope and live baseline
+
+The supplied live baseline for this update is Performance 89, Accessibility 100, Best Practices 96, SEO 100, FCP 0.3 s, LCP 1.3 s, TBT 0 ms, CLS 0.041, and Speed Index 3.2 s. The frontend changes below were made and measured only in the local repository. They have not been deployed, so no post-change live PageSpeed score is available and the 95+ target is not yet verified.
+
+### Issues found and changes
+
+- **Render blocking:** A fresh Lighthouse run against the local production preview found no render-blocking requests after moving the existing global reset, app shell, and brand-loader styles into the HTML head. These rules were previously split across three small CSS files imported by the initial React entry. Route-specific CSS remains split and is loaded with its route chunks. The existing font stylesheet URL and its non-blocking loading behavior were preserved.
+- **ARD manifest:** A live request to `/.well-known/ard.json` returned the SPA HTML document with `Content-Type: text/html`, which explains Lighthouse's malformed JSON error. Added `public/.well-known/ard.json` with the project's supported, truthful empty `entries` list. The local production preview now returns HTTP 200, `Content-Type: application/json`, and valid JSON; Lighthouse's ARD audit passes. The live Caddy route must be checked after deployment because Caddy configuration is not present in this repository.
+- **Images:** Existing responsive catalog image selection and image URL handling were left intact. No Google Drive URL, banner behavior, storage, or API URL was changed. In the local Lighthouse run, the image-delivery audit passed; however, the local backend was unavailable, so this does not measure the live image payload. The supplied live estimate of 87 KiB therefore remains unverified after this change.
+- **JavaScript:** The production entry remains 522.62 KB raw / 173.35 KB gzip and Lighthouse estimates about 82 KiB unused on the local home route. Existing route splitting is already present. The audit provides no safe source-level attribution for this coverage, and code is shared with other routes; no components, integrations, or dependencies were removed based on the aggregate estimate.
+- **Console:** The local Lighthouse console audit saw five catalog requests return 502 (`categories`, `banners`, `products`, `stores`, and `public/store-products`) because no local backend services were running. These are visible network errors, not suppressed. Authenticated customer/admin workflows and API-backed homepage flows require the local services and credentials and were not claimed as passing.
+- **Checkout message:** Updated the generic checkout service failure text to identify possible service unavailability. This preserves behavior and provides a clearer retry message.
+
+### Local validation results
+
+| Check | Result |
+|---|---|
+| `npm run build` | Passed; 1,877 modules transformed. No initial `index-*.css` asset was emitted. Vite still reports the existing large-chunk advisory. |
+| `npm run lint` | Passed with no diagnostics. |
+| `node --test` | Passed: 290 tests, 0 failures. |
+| `git diff --check` | Passed. |
+| ARD HTTP preview check | Passed: 200, `application/json`, valid JSON. |
+| Lighthouse local desktop | Performance 43, Accessibility 100, Best Practices 96, SEO 100, Agentic Browsing 100; ARD and render-blocking audits pass. |
+| Lighthouse local mobile | Performance 35; FCP 0.7 s, LCP 4.9 s, TBT 1.31 s, CLS 0.607, Speed Index 2.4 s. |
+| Lighthouse local desktop metrics | FCP 0.6 s, LCP 4.7 s, TBT 1.29 s, CLS 0, Speed Index 2.3 s. |
+
+The local Lighthouse scores are not comparable to the supplied production scores: the local preview could not reach its backend and logged the 502 responses listed above. The local audits confirm the static delivery and manifest fixes, but do not establish a 95+ production performance score. A same-location live Lighthouse run after deployment is still required to compare performance fairly and validate LCP, image savings, console health, and customer/admin workflows.
+
+### URLs and deployment boundary
+
+No existing route, API, payment callback, domain, redirect, Google Drive image, or banner URL was edited. The new manifest is a static JSON file at the existing ARD well-known path. No Caddy, backend, database, or production files were changed.
+
+After the usual frontend deployment, verify:
+
+```bash
+curl -i https://ahaara.co/.well-known/ard.json
+```
+
+It must return HTTP 200 with JSON content (not the SPA HTML). Then run mobile and desktop Lighthouse against the deployed homepage and verify the major workflows with the backend available. Do not treat the production performance target as met until those measurements and workflows pass.
+
+## Follow-up Fixes (2026-12-21)
+
+- Added 384 px WebP candidates for the seven existing catalog product images. The existing 160, 256, and 512 px variants and the 512 px fallback URLs remain unchanged. Lighthouse's three sampled product images total 102,342 bytes at 512 px; the corresponding 384 px variants total 47,502 bytes, a 54,840-byte reduction if those candidates are selected. The existing Drive-backed image URL and its response size remain unchanged because resizing it would require changing the image service/storage behavior.
+- Added `src/utils/responsiveImage.test.js` to check candidate URLs, query preservation, and that non-catalog Drive URLs are not rewritten.
+- A fresh read-only Lighthouse CLI run against the current live site reported mobile Performance 54 (FCP 2.5 s, LCP 7.8 s, TBT 510 ms, CLS 0.004, Speed Index 6.0 s) and desktop Performance 33 (FCP 1.6 s, LCP 7.5 s, TBT 960 ms, CLS 0.045, Speed Index 4.4 s). These differ from the supplied PSI score of 89; Lighthouse CLI and PSI runs are not directly comparable, and the live site has not received these local changes.
+- The current live mobile run still identifies render-blocking CSS and unused JS; this local change removes the shared CSS request in the built output, but a new live measurement is needed after deployment. The aggregate unused-JS coverage did not map to safe deletions, and shared routes/integrations were kept intact.
+- Final local checks: build passed (1,877 modules), lint passed, and `node --test` passed 292/292 tests. The local production preview's ARD manifest and no-render-blocking checks pass. Authenticated workflows and API-backed visual checks remain unverified locally because the backend was not running.

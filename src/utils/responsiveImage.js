@@ -15,6 +15,7 @@ export const responsiveCatalogImage = (source) => {
   const suffix = match[3] || '';
   const tiny = `${prefix}160/${versions.tiny}.webp${suffix}`;
   const small = `${prefix}256/${versions.small}.webp${suffix}`;
+  const medium = `${prefix}384/${versions.large}.webp${suffix}`;
   const large = `${prefix}512/${versions.large}.webp${suffix}`;
-  return { src: large, srcSet: `${tiny} 160w, ${small} 256w, ${large} 512w` };
+  return { src: large, srcSet: `${tiny} 160w, ${small} 256w, ${medium} 384w, ${large} 512w` };
 };
