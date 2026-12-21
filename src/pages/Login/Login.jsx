@@ -25,6 +25,7 @@ export default function Login({ initialMode = 'login' }) {
   const [challenge, setChallenge] = useState(null);
   const [resetToken, setResetToken] = useState('');
   const [error, setError] = useState('');
+  const accountNotFound = error.includes('Create an account to continue.');
   const [message, setMessage] = useState(() => sessionStorage.getItem('signInNotice') || '');
   useEffect(() => { sessionStorage.removeItem('signInNotice'); }, []);
   const [busy, setBusy] = useState(false);
@@ -165,7 +166,7 @@ export default function Login({ initialMode = 'login' }) {
           {['register', 'reset'].includes(mode) && input('confirmPassword', 'Confirm Password', 'password', { autoComplete: 'new-password' })}
           {mode === 'login' && <Box className="auth-forgot-row"><Link component="button" type="button" underline="hover" className="auth-link" onClick={() => switchMode('forgot')}>Forgot Password?</Link></Box>}
           {mode === 'verify' && <><Typography>{busy && !challenge.challengeId ? `Sending a verification code to ${challenge.destination}...` : `Enter the 6-digit code sent to ${challenge.destination}. It expires in 5 minutes.`}</Typography>{input('code', 'Verification Code', 'text', { autoComplete: 'one-time-code', slotProps: { htmlInput: { inputMode: 'numeric', pattern: '[0-9]{6}', maxLength: 6 } } })}</>}
-          {error && <Alert severity="error">{error}</Alert>}{message && <Alert severity={busy ? "info" : "success"}>{message}</Alert>}
+          {error && <Alert severity="error" action={accountNotFound ? <Button color="inherit" size="small" onClick={() => switchMode('register')}>Create account</Button> : undefined}>{error}</Alert>}{message && <Alert severity={busy ? "info" : "success"}>{message}</Alert>}
           <Button type="submit" variant="contained" className="submit-btn" disabled={busy}>{busy ? 'Please wait...' : ({ login: 'Sign in', register: 'Create Account', mobile: 'Send OTP', emailOtp: 'Send OTP', forgot: 'Send OTP', verify: 'Verify OTP', reset: 'Reset Password' })[mode]}</Button>
           {mode === 'verify' && <Button disabled={busy || seconds > 0} onClick={resend}>{seconds > 0 ? `Resend in ${seconds}s` : 'Resend OTP'}</Button>}
           {mode === 'login' && <>
