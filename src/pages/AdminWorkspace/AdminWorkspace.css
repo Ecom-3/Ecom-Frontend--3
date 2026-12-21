@@ -132,3 +132,15 @@
 .admin-orders-table th:nth-of-type(8), .admin-orders-table td:nth-of-type(8) { width: auto !important; min-width: 0 !important; box-sizing: border-box; }
 .admin-orders-dashboard .admin-orders-table { min-width: 0 !important; width: 100% !important; }
 .admin-orders-table tbody td .MuiTypography-root { font-size: 10px !important; line-height: 1.25 !important; }
+
+/* Keep the separate order and payment status columns legible in the nine-column orders table. */
+.admin-orders-table { min-width: 1120px !important; width: 100% !important; table-layout: fixed !important; }
+.admin-orders-table th:nth-of-type(1), .admin-orders-table td:nth-of-type(1) { width: 12% !important; }
+.admin-orders-table th:nth-of-type(2), .admin-orders-table td:nth-of-type(2) { width: 19% !important; }
+.admin-orders-table th:nth-of-type(3), .admin-orders-table td:nth-of-type(3) { width: 9% !important; }
+.admin-orders-table th:nth-of-type(4), .admin-orders-table td:nth-of-type(4) { width: 15% !important; }
+.admin-orders-table th:nth-of-type(5), .admin-orders-table td:nth-of-type(5) { width: 6% !important; }
+.admin-orders-table th:nth-of-type(6), .admin-orders-table td:nth-of-type(6) { width: 11% !important; white-space: nowrap; }
+.admin-orders-table th:nth-of-type(7), .admin-orders-table td:nth-of-type(7) { width: 12% !important; white-space: nowrap; }
+.admin-orders-table th:nth-of-type(8), .admin-orders-table td:nth-of-type(8) { width: 10% !important; }
+.admin-orders-table th:nth-of-type(9), .admin-orders-table td:nth-of-type(9) { width: 6% !important; }
