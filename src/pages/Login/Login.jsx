@@ -54,7 +54,7 @@ export default function Login({ initialMode = 'login' }) {
       const requested = location.state?.from;
       const returnTo = typeof requested === 'string' && requested.startsWith('/') && !requested.startsWith('//') && !/^\/(admin|team-login|delivery|store-manager)/.test(requested) ? requested : '/home';
       if ((location.state?.checkoutIntent || location.state?.completeProfile) && !hasCompleteProfile(account, [{}])) {
-        navigate('/profile', { replace: true, state: { completeProfile: true, returnTo: '/checkout' } });
+        navigate('/checkout', { replace: true, state: { profileIncompletePrompt: true } });
         return;
       }
       navigate(returnTo, { replace: true, state: returnTo === '/address-form' ? location.state?.returnState : undefined });

@@ -39,7 +39,7 @@ const CartPage = () => {
       return;
     }
     if (!hasCompleteProfile(user, [{}])) {
-      navigate('/profile', { state: { completeProfile: true, returnTo: '/checkout' } });
+      navigate('/checkout', { state: { profileIncompletePrompt: true } });
       return;
     }
     navigate(addresses.length ? '/checkout' : '/address-form', { state: { returnTo: '/checkout', location: selectedLocation } });

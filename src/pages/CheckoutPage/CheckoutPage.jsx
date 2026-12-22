@@ -104,6 +104,7 @@ const CheckoutPage = () => {
   const [couponMessage, setCouponMessage] = useState('');
   const [couponBusy, setCouponBusy] = useState(false);
   const [error, setError] = useState('');
+  const [profileIncompleteOpen, setProfileIncompleteOpen] = useState(Boolean(location.state?.profileIncompletePrompt));
   useEffect(() => {
     if (sessionStorage.getItem(COMPLETED_CHECKOUT_RETURN_KEY)) navigate('/cart', { replace: true });
   }, [navigate]);
@@ -198,8 +199,16 @@ const CheckoutPage = () => {
     && resolvedAddressPoint?.addressKey === selectedAddressKey ? resolvedAddressPoint : null;
   useEffect(() => {
     if (sessionStorage.getItem(COMPLETED_CHECKOUT_RETURN_KEY)) return;
+    if (!user) {
+      navigate('/login', { replace: true, state: { from: '/checkout', completeProfile: true, checkoutIntent: true } });
+      return;
+    }
     if (!hasCompleteProfile(user, [{}])) {
-      navigate('/profile', { replace: true, state: { completeProfile: true, returnTo: '/checkout' } });
+      // The customer should see why checkout is paused before leaving the cart flow.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setProfileIncompleteOpen(true);
+    } else {
+      setProfileIncompleteOpen(false);
     }
   }, [user, selectableAddresses, selectedLocation, navigate]);
   const cartStoreGroups = useMemo(() => cartItems.reduce((groups, item) => {
@@ -431,6 +440,10 @@ const CheckoutPage = () => {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const proceed = () => {
+    if (!hasCompleteProfile(user, [{}])) {
+      setProfileIncompleteOpen(true);
+      return;
+    }
     if (!cartItems.length) return setError('Your cart is empty.');
     const policyError = checkoutReviewError({ groupCount: deliveryGroups.length, handlingFee, discount, coupon: appliedCoupon?.name, promotionVerified:Boolean(appliedCoupon) });
     if (policyError) return setError(policyError);
@@ -721,6 +734,14 @@ const CheckoutPage = () => {
       </Box>
     </Box>}
 
+    <Dialog open={profileIncompleteOpen} onClose={() => navigate('/cart', { replace: true })} fullWidth maxWidth="xs">
+      <DialogTitle>Profile incomplete</DialogTitle>
+      <DialogContent><Typography>Please add your full name and mobile number before placing an order. You can browse products without completing your profile.</Typography></DialogContent>
+      <DialogActions>
+        <Button onClick={() => navigate('/cart', { replace: true })}>Not now</Button>
+        <Button variant="contained" onClick={() => navigate('/profile', { replace: true, state: { completeProfile: true, returnTo: '/checkout' } })}>Complete profile</Button>
+      </DialogActions>
+    </Dialog>
     <Dialog open={addressPickerOpen} onClose={() => setAddressPickerOpen(false)} fullWidth maxWidth="sm">
       <DialogTitle>Select delivery address</DialogTitle>
       <DialogContent className="checkout-address-dialog">
