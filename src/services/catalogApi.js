@@ -15,6 +15,17 @@ const buildQueryString = (params = {}) => {
 };
 
 const pendingReads = new Map();
+const retryableCatalogFailure = (error) => error?.name === 'TypeError' || [502, 503, 504].includes(Number(error?.status));
+const readCatalog = async (path, options) => {
+  try {
+    return await apiRequest(CATALOG_BASE_URL, path, options);
+  } catch (error) {
+    if (!retryableCatalogFailure(error) || options.signal?.aborted) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    if (options.signal?.aborted) throw error;
+    return apiRequest(CATALOG_BASE_URL, path, options);
+  }
+};
 const request = (path, options = {}) => {
   if (options.method && options.method !== 'GET') return apiRequest(CATALOG_BASE_URL, path, options);
   const publicReadOptions = { ...options, auth: options.auth ?? false };
@@ -22,7 +33,7 @@ const request = (path, options = {}) => {
   // Keep public storefront reads separate from authenticated admin reads.
   const key = JSON.stringify([path, publicReadOptions.auth, publicReadOptions.auth === false ? '' : sessionStorage.getItem('authToken') || '']);
   if (!pendingReads.has(key)) {
-    pendingReads.set(key, apiRequest(CATALOG_BASE_URL, path, publicReadOptions).finally(() => pendingReads.delete(key)));
+    pendingReads.set(key, readCatalog(path, publicReadOptions).finally(() => pendingReads.delete(key)));
   }
   return pendingReads.get(key);
 };

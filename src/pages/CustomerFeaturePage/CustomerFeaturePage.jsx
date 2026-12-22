@@ -108,35 +108,43 @@ const CustomerFeaturePage = ({ type }) => {
   useEffect(() => {
     if (type !== 'notifications' || !user?.id) return undefined;
     let active = true;
-    const loadAndReadNotifications=async()=>{
-      setNotificationsBusy(true);
-      setNotificationsError('');
-      // Keep the list in sync with the header badge: every visible customer
-      // notification contributes to the unread count and must be markable here.
-      const rows=(await getAllCustomerNotifications(user.id)).map(normalizeNotification).filter(isCustomerVisibleNotification);
-      if(!active)return;
-      setNotifications(rows);
+    let inFlight = false;
+    const loadAndReadNotifications = async (showLoading = false) => {
+      if (inFlight) return;
+      inFlight = true;
+      if (showLoading) setNotificationsBusy(true);
       try {
-        if(rows.some((item)=>!item.read)) {
+        const rows = (await getAllCustomerNotifications(user.id)).map(normalizeNotification).filter(isCustomerVisibleNotification);
+        if (!active) return;
+        setNotifications(rows);
+        setNotificationsError('');
+        if (rows.some((item) => !item.read)) {
           await markAllCustomerNotificationsRead(user.id);
-          if(!active)return;
-          const readAt=new Date().toISOString();
-          setNotifications((current)=>current.map((item)=>item.read?item:{...item,read:true,readAt}));
+          if (!active) return;
+          const readAt = new Date().toISOString();
+          setNotifications((current) => current.map((item) => item.read ? item : { ...item, read: true, readAt }));
           window.dispatchEvent(new Event('customer-notifications-read'));
         }
-      } catch(error) {
-        if(active)setNotificationsError(error.message||'Notifications could not be marked as read.');
+      } catch (error) {
+        if (active) setNotificationsError(error.message || 'Notifications could not be loaded.');
       } finally {
-        if(active)setNotificationsBusy(false);
+        inFlight = false;
+        if (active && showLoading) setNotificationsBusy(false);
       }
     };
-    loadAndReadNotifications().catch(() => {
-      if (active) {
-        setNotificationsError('We couldn’t load your updates just now. Your order and payment status are not affected.');
-        setNotificationsBusy(false);
-      }
-    });
-    return () => { active = false; };
+    loadAndReadNotifications(true);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') loadAndReadNotifications();
+    };
+    const timer = window.setInterval(refreshWhenVisible, 12000);
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, [type, user?.id, notificationsReload]);
   const markRead = async (notification) => {
     if (!notification.id || notification.read) return;
