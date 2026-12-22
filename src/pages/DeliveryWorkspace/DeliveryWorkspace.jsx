@@ -139,7 +139,7 @@ const DeliveryWorkspace = ({ section = 'dashboard' }) => {
   }, [location.pathname, navigate]);
   const [allOrders, setAllOrders] = useState([]);
   const orders = allOrders.filter(order => !['DELIVERED', 'CANCELLED', 'RETURNED', 'FAILED'].includes(order.status));
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(() => location.state?.deliveryNotice || '');
   const [ordersSearch, setOrdersSearch] = useState('');
   const [ordersStatus, setOrdersStatus] = useState('All');
   const [cancelOrder, setCancelOrder] = useState(null);

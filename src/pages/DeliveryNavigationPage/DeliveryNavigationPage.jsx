@@ -33,7 +33,6 @@ const DeliveryNavigationPage = () => {
   const [otpError, setOtpError] = useState('');
   const [otpNotice, setOtpNotice] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
-  const [completed, setCompleted] = useState(false);
   const destinationKey = `${order?.id || ''}:${retryCount}:${address}`;
   const originKey = `${order?.id || ''}:${retryCount}`;
   const destination = destinationState?.key === destinationKey ? destinationState.value : null;
@@ -103,7 +102,10 @@ const DeliveryNavigationPage = () => {
     setOtpBusy(true); setOtpError(''); setOtpNotice('');
     try {
       await deliveryAction(order.id, 'VERIFY', { otp });
-      setCompleted(true); setOtp(''); setOtpNotice('Delivery completed. The customer OTP was verified.');
+      navigate('/delivery', {
+        replace: true,
+        state: { deliveryNotice: 'Delivery completed. The customer OTP was verified.' },
+      });
     } catch (error) {
       const message = String(error.message || 'Could not verify the OTP.');
       setOtpError(/incorrect|invalid.*otp|otp.*invalid/i.test(message) ? 'Invalid OTP. Check the six-digit code and try again.' : message);
@@ -149,7 +151,7 @@ const DeliveryNavigationPage = () => {
         {locationSaveError && <Alert severity="warning" sx={{ m: 2 }}>{locationSaveError}</Alert>}
       </Box>
       <Box className="nav-details">
-        <Box className="nav-page-title"><Box><Typography variant="h5">Delivery details</Typography><Typography color="text.secondary">Review the destination and verify the customer OTP here.</Typography></Box><Chip color={completed ? 'success' : 'primary'} label={completed ? 'Delivered' : order.status || 'Out for Delivery'} /></Box>
+        <Box className="nav-page-title"><Box><Typography variant="h5">Delivery details</Typography><Typography color="text.secondary">Review the destination and verify the customer OTP here.</Typography></Box><Chip color="primary" label={order.status || 'Out for Delivery'} /></Box>
         {originError && <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => setRetryCount((value) => value + 1)}>Retry GPS</Button>}>{originError}</Alert>}
         <Box className="nav-stat-grid">
           <Box><RouteIcon /><span><strong>{distance != null ? `${distance.toFixed(1)} km` : '—'}</strong><small>{routeMetrics ? 'Road route distance' : 'Approx. direct distance'}</small></span></Box>
@@ -165,12 +167,10 @@ const DeliveryNavigationPage = () => {
         <Box className="nav-otp-card">
           <Typography variant="h6">Confirm delivery</Typography>
           <Typography variant="body2" color="text.secondary">Enter the six-digit code shared by the customer after handing over the order.</Typography>
-          {completed ? <Alert severity="success" sx={{ mt: 2 }}>{otpNotice}</Alert> : <>
-            {otpError && <Alert severity="error" sx={{ mt: 2 }} role="alert">{otpError}</Alert>}
-            {otpNotice && <Alert severity="info" sx={{ mt: 2 }}>{otpNotice}</Alert>}
-            <TextField fullWidth autoFocus sx={{ mt: 2 }} label="Customer OTP" value={otp} error={Boolean(otpError)} helperText="Six digits" slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6, autoComplete: 'one-time-code' } }} onChange={(event) => { setOtp(otpValue(event.target.value)); setOtpError(''); }} onKeyDown={(event) => { if (event.key === 'Enter') verify(); }} />
-            <Box className="nav-otp-actions"><Button variant="outlined" disabled={otpBusy} onClick={resend}>Resend OTP</Button><Button variant="contained" disabled={otpBusy || otp.length !== 6} onClick={verify}>{otpBusy ? 'Checking…' : 'Verify and complete'}</Button></Box>
-          </>}
+          {otpError && <Alert severity="error" sx={{ mt: 2 }} role="alert">{otpError}</Alert>}
+          {otpNotice && <Alert severity="info" sx={{ mt: 2 }}>{otpNotice}</Alert>}
+          <TextField fullWidth autoFocus sx={{ mt: 2 }} label="Customer OTP" value={otp} error={Boolean(otpError)} helperText="Six digits" slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6, autoComplete: 'one-time-code' } }} onChange={(event) => { setOtp(otpValue(event.target.value)); setOtpError(''); }} onKeyDown={(event) => { if (event.key === 'Enter') verify(); }} />
+          <Box className="nav-otp-actions"><Button variant="outlined" disabled={otpBusy} onClick={resend}>Resend OTP</Button><Button variant="contained" disabled={otpBusy || otp.length !== 6} onClick={verify}>{otpBusy ? 'Checking…' : 'Verify and complete'}</Button></Box>
         </Box>
       </Box>
     </Box>
