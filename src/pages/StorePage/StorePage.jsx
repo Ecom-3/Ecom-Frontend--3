@@ -16,7 +16,7 @@ import { AppContext } from '../../context/AppContext';
 import { promotionApplies } from '../../services/promotionScope';
 import { getCachedStoreDeliveryQuote, getProduct, getPublicStoreProducts } from '../../services/catalogApi';
 import { adaptProduct, adaptStoreProductList } from '../../services/catalogAdapter';
-import { deliverySummary, GLOBAL_STORE_LISTING, isGlobalProduct, isGlobalStore, isProductEligibleForStore, storeDeliversTo } from '../../utils/storeDelivery';
+import { deliverySummary, GLOBAL_STORE_LISTING, isGlobalProduct, isGlobalStore, isProductEligibleForStore } from '../../utils/storeDelivery';
 import StoreServiceAreaMap from '../../components/StoreServiceAreaMap/StoreServiceAreaMap';
 import './StorePage.css';
 
@@ -95,7 +95,7 @@ const StorePage = () => {
   if (catalogLoading) return <Box className="store-page"><Header /><Typography>Loading store...</Typography></Box>;
   if (!store) return <Box className="store-page"><Header /><Box className="store-empty"><Typography variant="h6">Store not found</Typography><Button onClick={() => navigate('/home')}>Return home</Button></Box><BottomNav /></Box>;
 
-  if (!globalStore && !storeDeliversTo(store, selectedLocation)) return <Box className="store-page"><Header /><Box className="store-empty"><Typography variant="h6">This store does not deliver to your selected location.</Typography><Button onClick={() => setShowLocationModal(true)}>Change location</Button><Button onClick={() => navigate('/home')}>See available stores</Button></Box><BottomNav /></Box>;
+  if (!globalStore && quote?.deliveryAvailable === false) return <Box className="store-page"><Header /><Box className="store-empty"><Typography variant="h6">This store does not deliver to your selected location.</Typography><Button onClick={() => setShowLocationModal(true)}>Change location</Button><Button onClick={() => navigate('/home')}>See available stores</Button></Box><BottomNav /></Box>;
 
   const delivery = deliverySummary(store, formatCurrency);
   const quoteMethods = quote?.methods || [];
