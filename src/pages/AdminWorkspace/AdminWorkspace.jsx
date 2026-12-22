@@ -473,12 +473,17 @@ const AdminWorkspace = () => {
       setRecords([]);
       const response=await orgAccessService.listUsers();
       const staffList=Array.isArray(response)?response:response?.content||response?.items||response?.data||[];
+      if(!Array.isArray(staffList)) throw new Error('Org Access returned an invalid staff list. Refresh the page or check the Org Access service response.');
+      const staffRoles=new Set(['global-admin','location-admin','store-manager','delivery-partner']);
       const users=staffList.map((staff)=>{
         const backendId=staff.id??staff.userId??staff.backendUserId??staff.orgAccessUserId;
-        return {...staff,id:backendId,orgAccessUserId:backendId,role:String(staff.role||'').toLowerCase().replace(/_/g,'-'),name:staff.name||'',mobile:staff.mobile||'',status:staff.status||'Active'};
-      }).filter((staff)=>/^\d+$/.test(String(staff.orgAccessUserId||'')));
+        const role=String(staff.role||'').toLowerCase().replace(/_/g,'-');
+        return {...staff,id:backendId,orgAccessUserId:backendId,role,name:staff.name||staff.displayName||'',mobile:staff.mobile||staff.phone||'',status:staff.status||'Active'};
+      }).filter((staff)=>/^\d+$/.test(String(staff.orgAccessUserId||''))
+        && staffRoles.has(staff.role)
+        && Boolean(String(staff.username||staff.email||staff.mobile||'').trim()));
       setRecords(scopeRecords(users,user,knownStores(),collectionStore.list('products')));
-      if(users.length<staffList.length)setMessage('Some staff records were hidden because Org Access did not provide a valid backend account ID. Refresh the list or check the Org Access response.');
+      if(users.length<staffList.length)setMessage(`${staffList.length-users.length} invalid or non-staff records were excluded. Refresh the list and check that the Org Access service is returning staff accounts.`);
       return;
     }
     if(active==='categories'){
