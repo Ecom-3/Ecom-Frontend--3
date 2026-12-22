@@ -14,6 +14,7 @@ import { orgAccessService, teamLandingPath } from '../../services/orgAccessServi
 import { customerProfileService } from '../../services/customerProfileService';
 import { formatIndianMobile } from '../../utils/phoneValidation';
 import { validRegistrationName, validRegistrationGmail } from '../../utils/registrationValidation';
+import { hasCompleteProfile } from '../../utils/profileCompletion';
 
 const titles = { login: 'Sign in', register: 'Create Account', mobile: 'Sign in with Mobile OTP', emailOtp: 'Sign in with Email OTP', forgot: 'Forgot Password', verify: 'Verify your code', reset: 'Reset Password' };
 export default function Login({ initialMode = 'login' }) {
@@ -48,9 +49,14 @@ export default function Login({ initialMode = 'login' }) {
         if ([401, 403].includes(requestError.status)) throw new Error('Login was accepted, but Customer Profile rejected the session. Please retry; if it persists, the backend authentication configuration needs correction.', { cause: requestError });
         if (requestError.status !== 404) throw requestError;
       }
-      login({ ...result.user, ...profile, id: tokenCustomerId || result.user.id, userId: result.user.userId, role: 'customer' }, result.token);
+      const account = { ...result.user, ...profile, id: tokenCustomerId || result.user.id, userId: result.user.userId, role: 'customer' };
+      login(account, result.token);
       const requested = location.state?.from;
       const returnTo = typeof requested === 'string' && requested.startsWith('/') && !requested.startsWith('//') && !/^\/(admin|team-login|delivery|store-manager)/.test(requested) ? requested : '/home';
+      if ((location.state?.checkoutIntent || location.state?.completeProfile) && !hasCompleteProfile(account, [{}])) {
+        navigate('/profile', { replace: true, state: { completeProfile: true, returnTo: '/checkout' } });
+        return;
+      }
       navigate(returnTo, { replace: true, state: returnTo === '/address-form' ? location.state?.returnState : undefined });
     } catch (requestError) {
       if (previousToken) sessionStorage.setItem('authToken', previousToken); else sessionStorage.removeItem('authToken');
