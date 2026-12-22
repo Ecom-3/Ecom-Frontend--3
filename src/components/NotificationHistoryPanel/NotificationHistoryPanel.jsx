@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, Typography } from '@mui/material';
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -49,6 +49,7 @@ const NotificationHistoryPanel = ({ orderId, order, customerId, formatDateTime }
   const [loading, setLoading] = useState(false);
   const [sendingId, setSendingId] = useState('');
   const [error, setError] = useState('');
+  const loadInFlight = useRef(false);
 
   const sortedNotifications = useMemo(
     () => [...notifications].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)),
@@ -62,10 +63,13 @@ const NotificationHistoryPanel = ({ orderId, order, customerId, formatDateTime }
     return mentionsOtherProduct ? { ...notification, subject: 'Order update', message: 'Updates for this order will appear here.' } : notification;
   };
 
-  const load = useCallback(async () => {
-    if (!orderId) return;
-    setLoading(true);
-    setError('');
+  const load = useCallback(async (silent = false) => {
+    if (!orderId || loadInFlight.current) return;
+    loadInFlight.current = true;
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const ownsOrder = customerId && order?.customerId && String(customerId) === String(order.customerId);
       const response = ownsOrder
@@ -81,7 +85,8 @@ const NotificationHistoryPanel = ({ orderId, order, customerId, formatDateTime }
         ? 'We couldn’t load order updates just now. Your order and payment status are not affected.'
         : 'Order updates could not be loaded. Please try again.');
     } finally {
-      setLoading(false);
+      loadInFlight.current = false;
+      if (!silent) setLoading(false);
     }
   }, [orderId, customerId, order]);
 
@@ -89,6 +94,21 @@ const NotificationHistoryPanel = ({ orderId, order, customerId, formatDateTime }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!orderId) return undefined;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') load(true);
+    };
+    const timer = window.setInterval(refreshWhenVisible, 12000);
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [load, orderId]);
 
   const handleSend = async (notificationId) => {
     setSendingId(notificationId);
