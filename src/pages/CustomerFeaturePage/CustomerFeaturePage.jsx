@@ -3,7 +3,7 @@ import { Alert, Box, Button, Chip, MenuItem, Rating, Select, Typography } from '
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { getCustomerOrderHistory, isOrderServiceUnavailable, normalizeOrder, ORDER_STATUSES } from '../../services/orderApi';
-import { clearCustomerNotifications, getAllCustomerNotifications, markAllCustomerNotificationsRead, markNotificationRead, normalizeNotification } from '../../services/notificationApi';
+import { clearCustomerNotifications, getAllCustomerNotifications, isCustomerVisibleNotification, markAllCustomerNotificationsRead, markNotificationRead, normalizeNotification } from '../../services/notificationApi';
 import FulfillmentTrackingPanel from '../../components/FulfillmentTrackingPanel/FulfillmentTrackingPanel';
 import { useFulfillmentTracking } from '../../hooks/useFulfillmentTracking';
 import { getMyReviews } from '../../services/reviewApi';
@@ -25,6 +25,7 @@ const notificationTitle = (item) => {
     FULFILLMENT_CREATED: 'Your order is being prepared',
     SHIPMENT_CREATED: 'Your order is on its way',
     SHIPMENT_DELIVERED: 'Order delivered',
+    DELIVERY_OTP: 'Delivery verification code',
   };
   if (titles[type]) {
     if (type === 'ORDER_CONFIRMED') {
@@ -49,6 +50,7 @@ const notificationMessage = (item) => {
     FULFILLMENT_CREATED: 'The store has started preparing your order.',
     SHIPMENT_CREATED: 'Your order has been handed over for delivery.',
     SHIPMENT_DELIVERED: 'Your order has been delivered. Enjoy!',
+    DELIVERY_OTP: String(item.message || '').trim() || 'Your delivery verification code is ready.',
   };
   if (friendly[type]) return friendly[type];
   const text = String(item.message || '');
@@ -111,7 +113,7 @@ const CustomerFeaturePage = ({ type }) => {
       setNotificationsError('');
       // Keep the list in sync with the header badge: every visible customer
       // notification contributes to the unread count and must be markable here.
-      const rows=(await getAllCustomerNotifications(user.id)).map(normalizeNotification);
+      const rows=(await getAllCustomerNotifications(user.id)).map(normalizeNotification).filter(isCustomerVisibleNotification);
       if(!active)return;
       setNotifications(rows);
       try {

@@ -6,6 +6,7 @@ import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
 import {
   getNotificationsByOrder,
   getNotificationsByCustomer,
+  isCustomerVisibleNotification,
   isNotificationServiceUnavailable,
   normalizeNotification,
   sendNotification,
@@ -18,7 +19,7 @@ const statusColor = {
   FAILED: 'error',
   CANCELLED: 'default',
 };
-const customerVisibleTypes = new Set(['ORDER_CONFIRMED', 'ORDER_CANCELLED', 'PAYMENT_FAILED']);
+const customerVisibleTypes = new Set(['ORDER_CONFIRMED', 'ORDER_CANCELLED', 'PAYMENT_FAILED', 'DELIVERY_OTP']);
 
 const notificationPreview = (notification) => {
   const type = String(notification.notificationType || '').toUpperCase();
@@ -26,6 +27,7 @@ const notificationPreview = (notification) => {
     ORDER_CONFIRMED: 'Your order is confirmed. We are preparing it.',
     ORDER_CANCELLED: 'Your order has been cancelled. See your email for refund details, if applicable.',
     PAYMENT_FAILED: 'We could not confirm your payment. You can retry payment from your order.',
+    DELIVERY_OTP: String(notification.message || '').trim() || 'Your delivery verification code is ready.',
   };
   if (summaries[type]) return summaries[type];
   const message = String(notification.message || '').trim();
@@ -72,7 +74,7 @@ const NotificationHistoryPanel = ({ orderId, order, customerId, formatDateTime }
       const rows = Array.isArray(response) ? response : response?.content || [];
       const backend = rows.map(normalizeNotification)
         .filter((notification) => String(notification.orderId) === String(orderId))
-        .filter((notification) => customerVisibleTypes.has(notification.notificationType));
+        .filter((notification) => customerVisibleTypes.has(notification.notificationType) && isCustomerVisibleNotification(notification));
       setNotifications(backend);
     } catch (apiError) {
       setError(isNotificationServiceUnavailable(apiError)

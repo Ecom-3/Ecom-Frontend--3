@@ -19,7 +19,7 @@ import GrainOutlinedIcon from '@mui/icons-material/GrainOutlined';
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { useAnimatedPlaceholder } from '../../hooks/useAnimatedPlaceholder';
-import { getAllCustomerNotifications, normalizeNotification } from '../../services/notificationApi';
+import { getAllCustomerNotifications, isCustomerVisibleNotification, normalizeNotification } from '../../services/notificationApi';
 import logo from '../../assets/images/logo-128.webp';
 import mangoPickleImg from '../../assets/images/mango_pickle_jar.webp';
 import './HomeHeaderBanner.css';
@@ -36,7 +36,7 @@ const HomeHeaderBanner = () => {
     const loadUnread = async () => {
       try {
         const rows = await getAllCustomerNotifications(user.id);
-        if (active) setUnreadNotifications({ userId: user.id, count: rows.map(normalizeNotification).filter((item) => !item.read).length });
+        if (active) setUnreadNotifications({ userId: user.id, count: rows.map(normalizeNotification).filter(isCustomerVisibleNotification).filter((item) => !item.read).length });
       } catch { if (active) setUnreadNotifications({ userId: user.id, count: 0 }); }
     };
     loadUnread();

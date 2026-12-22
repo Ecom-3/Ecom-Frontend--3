@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES = [
   'FULFILLMENT_CREATED',
   'SHIPMENT_CREATED',
   'SHIPMENT_DELIVERED',
+  'DELIVERY_OTP',
 ];
 
 const NOTIFICATION_BASE_URL = serviceBaseUrl('notification', import.meta.env);
@@ -104,3 +105,6 @@ export const normalizeNotification = (notification = {}) => ({
   sentAt: notification.sentAt || null,
   createdAt: notification.createdAt || '',
 });
+
+export const isCustomerVisibleNotification = (notification = {}) =>
+  notification.notificationType !== 'DELIVERY_OTP' || notification.channel === 'PUSH';

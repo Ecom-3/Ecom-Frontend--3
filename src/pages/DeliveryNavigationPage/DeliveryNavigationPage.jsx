@@ -112,7 +112,16 @@ const DeliveryNavigationPage = () => {
   const resend = async () => {
     if (otpBusy) return;
     setOtpBusy(true); setOtpError(''); setOtpNotice('');
-    try { await requestDeliveryOtp(order.id); setOtpNotice('A new OTP request was accepted. Check the customer notification channel.'); }
+    try {
+      const delivery = await requestDeliveryOtp(order.id);
+      setOtpNotice(delivery?.notificationDelivered && delivery?.emailDelivered
+        ? 'A new OTP was sent to the customer’s notifications and email.'
+        : delivery?.notificationDelivered
+          ? 'A new OTP was sent to the customer’s notifications; email delivery was unavailable.'
+          : delivery?.emailDelivered
+            ? 'A new OTP was sent to the customer by email; app notification delivery was unavailable.'
+            : 'The OTP could not be delivered. Contact support before completing delivery.');
+    }
     catch (error) { setOtpError(error.message || 'Could not request another OTP.'); }
     finally { setOtpBusy(false); }
   };

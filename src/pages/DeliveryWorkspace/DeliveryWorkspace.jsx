@@ -218,7 +218,16 @@ const DeliveryWorkspace = ({ section = 'dashboard' }) => {
   const start = async order => {
     try { await act(order, 'START'); }
     catch (error) { setMessage(error.message); return; }
-    try { await requestDeliveryOtp(order.id); setMessage('Delivery started. The customer OTP is saved in notifications.'); }
+    try {
+      const delivery = await requestDeliveryOtp(order.id);
+      setMessage(delivery?.notificationDelivered && delivery?.emailDelivered
+        ? 'Delivery started. The customer received the OTP in notifications and by email.'
+        : delivery?.notificationDelivered
+          ? 'Delivery started. The customer received the OTP in notifications; email delivery was unavailable.'
+          : delivery?.emailDelivered
+            ? 'Delivery started. The customer received the OTP by email; app notification delivery was unavailable.'
+            : 'Delivery started, but the OTP could not be delivered. Contact support before completing delivery.');
+    }
     catch (error) { setMessage(`Delivery started. Customer OTP could not be sent: ${error.message}`); }
   };
   const changeAvailability = async event => {

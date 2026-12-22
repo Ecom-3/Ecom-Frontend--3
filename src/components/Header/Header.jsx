@@ -14,7 +14,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
 import { useAnimatedPlaceholder } from '../../hooks/useAnimatedPlaceholder';
 import { useHomeNavigation } from '../../hooks/useHomeNavigation';
-import { getAllCustomerNotifications, normalizeNotification } from '../../services/notificationApi';
+import { getAllCustomerNotifications, isCustomerVisibleNotification, normalizeNotification } from '../../services/notificationApi';
 import logo from '../../assets/images/logo-128.webp';
 import './Header.css';
 
@@ -43,7 +43,7 @@ const Header = () => {
     const loadUnread = async () => {
       try {
         const rows = await getAllCustomerNotifications(user.id);
-        if (active) setUnreadNotificationCount(rows.map(normalizeNotification).filter((item) => !item.read).length);
+        if (active) setUnreadNotificationCount(rows.map(normalizeNotification).filter(isCustomerVisibleNotification).filter((item) => !item.read).length);
       } catch { if (active) setUnreadNotificationCount(0); }
     };
     loadUnread();
