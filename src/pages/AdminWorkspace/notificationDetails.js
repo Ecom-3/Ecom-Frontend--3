@@ -19,6 +19,8 @@ export function notificationDetailFields(notification = {}) {
     fields.push(['Sent to', recipient]);
   }
   if (notification.orderNumber) fields.push(['Order', notification.orderNumber]);
+  if (notification.recipientCount) fields.push(['Recipients', `${notification.recipientCount} customers`]);
+  if (notification.deliverySummary) fields.push(['Delivery summary', notification.deliverySummary]);
   fields.push(
     ['Notification type', friendly(notification.notificationType || notification.type || 'Unavailable')],
     ['Delivery status', friendly(status || 'Unavailable')],
