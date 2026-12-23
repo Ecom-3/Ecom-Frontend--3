@@ -329,6 +329,7 @@ const AdminWorkspace = () => {
   const [workflowBusy,setWorkflowBusy]=useState('');
   const [inventoryRecords,setInventoryRecords] = useState([]);
   const inventoryLoadSequence = useRef(0);
+  const activeLoadSequence = useRef(0);
   const [customerLoadError,setCustomerLoadError] = useState('');
   const [customerDetailOrders,setCustomerDetailOrders] = useState([]);
   const [customerDetailAddresses,setCustomerDetailAddresses] = useState([]);
@@ -436,16 +437,17 @@ const AdminWorkspace = () => {
     if (requestSequence === inventoryLoadSequence.current) setInventoryRecords(visibleRecords);
     return visibleRecords;
   };
-  const load = async () => {
+  const load = async (requestSequence = ++activeLoadSequence.current) => {
+    const setLoadedRecords = (nextRecords) => { if (requestSequence === activeLoadSequence.current) setRecords(nextRecords); };
     if (user && !canAccessModule(user.role, active)) {
-      setRecords([]);
+      setLoadedRecords([]);
       setMessage('You do not have access to this section.');
       setLoading(false);
       return;
     }
-    if(active==='reviews') { setRecords([]); setMessage(''); setLoading(false); return; }
+    if(active==='reviews') { setLoadedRecords([]); setMessage(''); setLoading(false); return; }
     if(active==='customers'){
-      setRecords([]);
+      setLoadedRecords([]);
       setCustomerLoadError('');
       setMessage('');
       setLoading(true);
@@ -453,7 +455,7 @@ const AdminWorkspace = () => {
         const [customers, orderRows] = await Promise.all([getAllCustomers(), getOrders().catch(() => null)]);
         const orderCounts = new Map();
         if (Array.isArray(orderRows)) orderRows.forEach((order) => { const customerId = order.customerId || order.customer?.id; if (customerId != null) orderCounts.set(String(customerId), (orderCounts.get(String(customerId)) || 0) + 1); });
-        setRecords(customers.map((customer)=>({id:customer.id,name:customer.name,username:customer.username,phone:customer.phone,email:customer.email,createdAt:customer.createdAt,orderCount:Array.isArray(orderRows)?(orderCounts.get(String(customer.id))||0):null})));
+        setLoadedRecords(customers.map((customer)=>({id:customer.id,name:customer.name,username:customer.username,phone:customer.phone,email:customer.email,createdAt:customer.createdAt,orderCount:Array.isArray(orderRows)?(orderCounts.get(String(customer.id))||0):null})));
       } catch(error) {
         setCustomerLoadError(error.message || 'Unable to load customers.');
         throw error;
@@ -461,16 +463,16 @@ const AdminWorkspace = () => {
       return;
     }
     if(active==='audit-logs'){
-      setRecords([]); setMessage(''); setLoading(true);
+      setLoadedRecords([]); setMessage(''); setLoading(true);
       try {
         const result=await getAuditLogs({page:page-1,size:pageSize,actor:query,action:statusFilter==='All'?'':statusFilter,sortBy:sort==='name'?'actor':'createdAt',direction:sort==='oldest'?'asc':'desc'});
         if(!Array.isArray(result?.content)||!Number.isInteger(Number(result.totalPages))) throw new Error('Audit service returned an invalid paginated response.');
-        setRecords(result.content); setAuditTotalPages(Number(result.totalPages));
+        setLoadedRecords(result.content); setAuditTotalPages(Number(result.totalPages));
       } finally { setLoading(false); }
       return;
     }
     if(active==='users'){
-      setRecords([]);
+      setLoadedRecords([]);
       const response=await orgAccessService.listUsers();
       const staffList=Array.isArray(response)?response:response?.content||response?.items||response?.data||[];
       if(!Array.isArray(staffList)) throw new Error('Org Access returned an invalid staff list. Refresh the page or check the Org Access service response.');
@@ -482,7 +484,7 @@ const AdminWorkspace = () => {
       }).filter((staff)=>/^\d+$/.test(String(staff.orgAccessUserId||''))
         && staffRoles.has(staff.role)
         && Boolean(String(staff.username||staff.email||staff.mobile||'').trim()));
-      setRecords(scopeRecords(users,user,knownStores(),collectionStore.list('products')));
+      setLoadedRecords(scopeRecords(users,user,knownStores(),collectionStore.list('products')));
       if(users.length<staffList.length)setMessage(`${staffList.length-users.length} invalid or non-staff records were excluded. Refresh the list and check that the Org Access service is returning staff accounts.`);
       return;
     }
@@ -498,18 +500,18 @@ const AdminWorkspace = () => {
         const locationProducts=(Array.isArray(productPayload)?productPayload:productPayload?.content||[]).filter((product)=>product.globalProduct!==true&&product.fulfillmentType!=='global'&&product.deliveryMethod!=='global');
         const categoryIds=new Set();const categoryNames=new Set();
         for(const product of locationProducts){if(product.categoryId!=null)categoryIds.add(String(product.categoryId));if(product.category?.id!=null)categoryIds.add(String(product.category.id));for(const value of [product.categoryName,product.category?.name,typeof product.category==='string'?product.category:''])if(value)categoryNames.add(String(value).trim().toLowerCase());}
-        setRecords(categories.filter((category)=>categoryIds.has(String(category.id))||categoryNames.has(String(category.name||category.title||'').trim().toLowerCase())));
-      } else setRecords(categories);
+        setLoadedRecords(categories.filter((category)=>categoryIds.has(String(category.id))||categoryNames.has(String(category.name||category.title||'').trim().toLowerCase())));
+      } else setLoadedRecords(categories);
       return;
     }
-    if(active==='payments'){const payments=await getAdminPayments();setRecords((payments||[]).map((payment)=>({...payment,name:payment.paymentReference||payment.id,type:`${payment.currency||'INR'} ${Number(payment.amount||0).toFixed(2)} | ${payment.paymentMethod||''}`,status:payment.status||'PENDING'})));return;}
-    if(active==='banners'){setRecords(scopeRecords((await getBanners({all:true}, {auth:true})).map(adminBanner),user,knownStores(),collectionStore.list('products')));return;}
+    if(active==='payments'){const payments=await getAdminPayments();setLoadedRecords((payments||[]).map((payment)=>({...payment,name:payment.paymentReference||payment.id,type:`${payment.currency||'INR'} ${Number(payment.amount||0).toFixed(2)} | ${payment.paymentMethod||''}`,status:payment.status||'PENDING'})));return;}
+    if(active==='banners'){setLoadedRecords(scopeRecords((await getBanners({all:true}, {auth:true})).map(adminBanner),user,knownStores(),collectionStore.list('products')));return;}
     if(active==='coupons'){
       const databaseCoupons=(await getCoupons()).map(adminCoupon);
-      if(user?.role==='store-manager'){setRecords(databaseCoupons);return;}
+      if(user?.role==='store-manager'){setLoadedRecords(databaseCoupons);return;}
       const databaseCodes=new Set(databaseCoupons.map((coupon)=>String(coupon.name).toUpperCase()));
       const legacyCoupons=collectionStore.list('coupons').filter((coupon)=>!databaseCodes.has(String(coupon.name||coupon.code||'').toUpperCase()));
-      setRecords(scopeRecords([...databaseCoupons,...legacyCoupons],user,knownStores(),collectionStore.list('products')));
+      setLoadedRecords(scopeRecords([...databaseCoupons,...legacyCoupons],user,knownStores(),collectionStore.list('products')));
       return;
     }
     if(active==='products'){
@@ -517,14 +519,14 @@ const AdminWorkspace = () => {
       setOrphanInventoryProductCount(0);
       if(user?.role==='location-admin'){
         const productRows=((await getLocationProducts({size:200})).content || []).map(adminProduct).filter((product)=>product.globalProduct!==true&&product.fulfillmentType!=='global'&&product.deliveryMethod!=='global');
-        setRecords(productRows);
+        setLoadedRecords(productRows);
       }else if(user?.role==='store-manager'){
         const storeId=managerStoreId();
         if(!storeId)throw new Error('No store is assigned to this manager.');
-        setRecords(((await getProducts({size:200,storeId},{auth:true})).content || []).map(adminProduct));
+        setLoadedRecords(((await getProducts({size:200,storeId},{auth:true})).content || []).map(adminProduct));
       }else {
         const productRows=((await getProducts({size:200})).content || []).map(adminProduct);
-        setRecords(scopeRecords(productRows,user,knownStores(),collectionStore.list('products')));
+        setLoadedRecords(scopeRecords(productRows,user,knownStores(),collectionStore.list('products')));
         if(['super-admin','global-admin'].includes(user?.role)){
           try {
             const inventoryRows=await getAllInventories({size:200});
@@ -536,19 +538,19 @@ const AdminWorkspace = () => {
       }
       return;
     }
-    if(active==='inventory'){setRecords([]);setMessage('');setRecords(await loadInventoryRecords({allPages:true}));return;}
-    if(active==='delivery'&&user?.role==='store-manager'){const storeId=managerStoreId();if(!storeId){setRecords([]);setMessage('No store is assigned to this manager.');return;}const zones=await getStoreDeliveryZones(storeId,{auth:true});setRecords((zones||[]).map((zone)=>({...zone,name:`${zone.minRadiusKm}-${zone.maxRadiusKm} KM`,methods:(zone.methods||[]).filter((method)=>method.enabled).map((method)=>method.deliveryType),status:zone.status||'Active'})));return;}
-    if(active==='delivery'){setRecords([]);return;}
+    if(active==='inventory'){setLoadedRecords([]);setMessage('');setLoadedRecords(await loadInventoryRecords({allPages:true}));return;}
+    if(active==='delivery'&&user?.role==='store-manager'){const storeId=managerStoreId();if(!storeId){setLoadedRecords([]);setMessage('No store is assigned to this manager.');return;}const zones=await getStoreDeliveryZones(storeId,{auth:true});setLoadedRecords((zones||[]).map((zone)=>({...zone,name:`${zone.minRadiusKm}-${zone.maxRadiusKm} KM`,methods:(zone.methods||[]).filter((method)=>method.enabled).map((method)=>method.deliveryType),status:zone.status||'Active'})));return;}
+    if(active==='delivery'){setLoadedRecords([]);return;}
     if(active==='stores'){
       const response=await getStores({},user?.role==='store-manager'?{auth:true}:{});
       const stores=(Array.isArray(response)?response:response?.content||response?.items||[]).filter((store)=>!String(store.id||'').startsWith('location-')).map((store)=>({...store,status:store.status|| (store.active?'Active':'Inactive'),delivery:store.deliveryEnabled?'Yes':'No',pickup:store.pickupEnabled?'Yes':'No',admin:store.adminName||store.admin}));
       const withGlobalStore=user?.role==='super-admin'||user?.role==='global-admin'?stores.some((store)=>String(store.id)===GLOBAL_STORE_LISTING.id)?stores:stores.filter((store)=>!isGlobalStore(store)).concat(GLOBAL_STORE_LISTING):stores;
-      setRecords(scopeRecords(withGlobalStore,user,withGlobalStore,collectionStore.list('products')));
+      setLoadedRecords(scopeRecords(withGlobalStore,user,withGlobalStore,collectionStore.list('products')));
       return;
     }
-    if(active==='locations'){setRecords(adaptLocationList(await getLocations({}, {auth:true})));return;}
+    if(active==='locations'){setLoadedRecords(adaptLocationList(await getLocations({}, {auth:true})));return;}
     if(active==='dashboard'){
-      setRecords([]); setDashboardLocations(null); setDashboardOrdersError(''); setDashboardMetricsLoaded(false); setDashboardCustomerTotal(null); setDashboardCustomerError(''); setDashboardInventoryError('');
+      setLoadedRecords([]); setDashboardLocations(null); setDashboardOrdersError(''); setDashboardMetricsLoaded(false); setDashboardCustomerTotal(null); setDashboardCustomerError(''); setDashboardInventoryError('');
       const stores=knownStores();
       const results=await Promise.allSettled([
         user?.role==='store-manager'
@@ -558,7 +560,7 @@ const AdminWorkspace = () => {
         canViewCustomerMetrics ? getCustomerTotal() : Promise.resolve(null),
         getLocations({}, {auth:true}).then(adaptLocationList),
       ]);
-      if(results[0].status==='fulfilled') setRecords(scopeRecords(results[0].value,user,stores,collectionStore.list('products')));
+      if(results[0].status==='fulfilled') setLoadedRecords(scopeRecords(results[0].value,user,stores,collectionStore.list('products')));
       else {
         const error=results[0].reason;
         setDashboardOrdersError(error?.status===403
@@ -582,7 +584,7 @@ const AdminWorkspace = () => {
       catch(error) { setDashboardInventoryError(error.message||'Inventory data is incomplete.'); }
     }
     if(active==='reports'){
-      setRecords([]);
+      setLoadedRecords([]);
       setReportOrdersError('');
       setDashboardCustomerTotal(null);
       setDashboardCustomerError('');
@@ -597,7 +599,7 @@ const AdminWorkspace = () => {
           canViewCustomerMetrics ? getCustomerTotal() : Promise.resolve(null),
         ]);
         if (ordersResult.status === 'rejected') throw ordersResult.reason;
-        setRecords(scopeRecords(ordersResult.value,user,stores,collectionStore.list('products')));
+        setLoadedRecords(scopeRecords(ordersResult.value,user,stores,collectionStore.list('products')));
         if (canViewCustomerMetrics) {
           if (customerResult.status === 'fulfilled') setDashboardCustomerTotal(customerResult.value);
           else setDashboardCustomerError(customerResult.reason?.message || 'Unable to load customer total.');
@@ -626,17 +628,17 @@ const AdminWorkspace = () => {
         setMessage(error.message);
       }
       if (user?.role === 'store-manager') {
-        setRecords(source.filter((order)=>orderBelongsToStore(order, storeId, storeName)));
+        setLoadedRecords(source.filter((order)=>orderBelongsToStore(order, storeId, storeName)));
         return;
       }
     }
-    setRecords(scopeRecords(source,user,knownStores(),collectionStore.list('products')));
+    setLoadedRecords(scopeRecords(source,user,knownStores(),collectionStore.list('products')));
   };
   const locationProductDependency=user?.role==='location-admin'&&active==='products'?catalogStoreProducts:null;
   const locationProductLoading=user?.role==='location-admin'&&active==='products'&&catalogLoading;
   const workspaceDataDependency=active==='inventory'?catalogStoreProducts:locationProductDependency;
   const workspaceDataLoading=active==='inventory'?catalogLoading:locationProductLoading;
-  useEffect(() => { if(location.pathname.includes('/orders/delivery/')||(active==='inventory'&&catalogLoading)) return undefined; const start=setTimeout(()=>setLoading(true),0); const timer=setTimeout(() => { load().catch((error)=>setMessage(error.message)).finally(()=>setLoading(false)); setQuery(''); setStatusFilter('All'); setPage(1); setMessage(''); },220); return()=>{clearTimeout(start);clearTimeout(timer);}; },[active,location.pathname,workspaceDataDependency,workspaceDataLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if(location.pathname.includes('/orders/delivery/')||(active==='inventory'&&catalogLoading)) return undefined; const requestSequence=++activeLoadSequence.current; const start=setTimeout(()=>setLoading(true),0); const timer=setTimeout(() => { load(requestSequence).catch((error)=>setMessage(error.message)).finally(()=>{if(requestSequence===activeLoadSequence.current)setLoading(false);}); setQuery(''); setStatusFilter('All'); setPage(1); setMessage(''); },220); return()=>{clearTimeout(start);clearTimeout(timer);if(requestSequence===activeLoadSequence.current)activeLoadSequence.current++;}; },[active,location.pathname,workspaceDataDependency,workspaceDataLoading]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (active !== 'customers' || dialog !== 'view' || !form.id) return undefined;
     let cancelled = false;
