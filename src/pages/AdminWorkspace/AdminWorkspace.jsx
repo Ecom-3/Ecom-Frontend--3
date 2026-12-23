@@ -978,7 +978,7 @@ const AdminWorkspace = () => {
           throw error;
         }
       }
-      setMessage(scheduledAt&&scheduledAt.getTime()>Date.now()?`Notification scheduled for ${recipients.length} recipients. Customer email and app notifications will be sent at the scheduled time.`:`Notification saved for ${recipients.length} recipients. Customer email and app notifications were queued.`);
+      setMessage(scheduledAt&&scheduledAt.getTime()>Date.now()?`Notification scheduled for ${recipients.length} customers.`:'');
     }
     else if(active==='inventory'){const payload=toInventoryCreatePayload(scopedForm);let saved;if(scopedForm.id)saved=await updateInventory(scopedForm.id,toInventoryUpdatePayload(scopedForm));else{let existing=null;try{existing=await findInventoryForItem({storeId:payload.storeId,productId:payload.productId,variantId:payload.variantId});}catch(error){if(Number(error.status)!==404)throw error;}saved=existing?.id?await updateInventory(existing.id,toInventoryUpdatePayload(scopedForm)):await createInventory(payload);}setRecords((items)=>[adaptInventory(saved,{stores:knownStores(),products:catalogProducts}),...items.filter((item)=>item.id!==saved.id)]);}
     else if(active==='delivery'&&user?.role==='store-manager'){const storeId=managerStoreId();if(!storeId)throw new Error('No store is assigned to this manager.');if(scopedForm.id)await updateStoreDeliveryZone(storeId,scopedForm.id,toDeliveryZonePayload(scopedForm));else await createStoreDeliveryZone(storeId,toDeliveryZonePayload(scopedForm));}
