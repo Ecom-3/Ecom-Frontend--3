@@ -13,12 +13,13 @@ import { openStreetMapDirectionsUrl, reverseGeocodeOpenStreetMap } from '../../s
 import DeliveryRouteMap from '../../components/DeliveryRouteMap.jsx';
 import logo from '../../assets/images/logo-128.webp';
 import './DeliveryNavigationPage.css';
-import { deliveryAddressOf, distanceKm, navigationPrerequisiteMessage, resolveDeliveryDestination, validCoordinates } from './deliveryNavigation.js';
+import { deliveryAddressOf, deliveryOtpDeliveryNotice, distanceKm, navigationPrerequisiteMessage, resolveDeliveryDestination, validCoordinates } from './deliveryNavigation.js';
 
 const otpValue = (value) => value.replace(/\D/g, '').slice(0, 6);
 const DeliveryNavigationPage = () => {
   const navigate = useNavigate();
-  const order = useLocation().state?.order;
+  const location = useLocation();
+  const order = location.state?.order;
   const address = deliveryAddressOf(order);
   const prerequisiteMessage = navigationPrerequisiteMessage(order, address);
   const [originState, setOriginState] = useState(null);
@@ -30,8 +31,8 @@ const DeliveryNavigationPage = () => {
   const [locationSavedAt, setLocationSavedAt] = useState(null);
   const [locationSaveError, setLocationSaveError] = useState('');
   const [otp, setOtp] = useState('');
-  const [otpError, setOtpError] = useState('');
-  const [otpNotice, setOtpNotice] = useState('');
+  const [otpError, setOtpError] = useState(() => location.state?.otpError || '');
+  const [otpNotice, setOtpNotice] = useState(() => location.state?.otpNotice || '');
   const [otpBusy, setOtpBusy] = useState(false);
   const destinationKey = `${order?.id || ''}:${retryCount}:${address}`;
   const originKey = `${order?.id || ''}:${retryCount}`;

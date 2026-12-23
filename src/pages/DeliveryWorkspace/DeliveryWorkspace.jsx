@@ -22,7 +22,7 @@ import { AppContext } from '../../context/AppContext';
 import { getMyDeliveryProfile, getMyDeliveries, updateMyDeliveryProfile, setMyAvailability, saveMyDeliveryLocation, deliveryAction, requestDeliveryOtp } from '../../services/deliveryPartnerApi';
 import { orgAccessService } from '../../services/orgAccessService';
 import { orderedTrackingEvents, passwordChangeErrors } from './deliveryWorkspacePolicy.js';
-import { readBrowserPosition } from '../DeliveryNavigationPage/deliveryNavigation.js';
+import { deliveryOtpDeliveryNotice, readBrowserPosition } from '../DeliveryNavigationPage/deliveryNavigation.js';
 import { deliveryPartnerLocation } from '../../services/deliveryPartnerLocation.js';
 import PasswordField from '../../components/PasswordField.jsx';
 import logo from '../../assets/images/logo-128.webp';
@@ -158,6 +158,7 @@ const DeliveryWorkspace = ({ section = 'dashboard' }) => {
   const [ordersError, setOrdersError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [navigationStarting, setNavigationStarting] = useState(false);
   const [locationBusy, setLocationBusy] = useState(false);
   const available = latestPartner?.status === 'Active';
   const sharedLocation = deliveryPartnerLocation(latestPartner);
@@ -216,19 +217,26 @@ const DeliveryWorkspace = ({ section = 'dashboard' }) => {
   const accept = order => act(order, 'ACCEPT').catch(() => {});
   const pickup = order => act(order, 'PICKUP').catch(() => {});
   const start = async order => {
-    try { await act(order, 'START'); }
+    try {
+      await act(order, 'START');
+      setMessage('Delivery started. Open navigation to send the customer OTP.');
+    }
     catch (error) { setMessage(error.message); return; }
+  };
+  const navigateAndSendOtp = async order => {
+    if (navigationStarting) return;
+    setNavigationStarting(true);
     try {
       const delivery = await requestDeliveryOtp(order.id);
-      setMessage(delivery?.notificationDelivered && delivery?.emailDelivered
-        ? 'Delivery started. The customer received the OTP in notifications and by email.'
-        : delivery?.notificationDelivered
-          ? 'Delivery started. The customer received the OTP in notifications; email delivery was unavailable.'
-          : delivery?.emailDelivered
-            ? 'Delivery started. The customer received the OTP by email; app notification delivery was unavailable.'
-            : 'Delivery started, but the OTP could not be delivered. Contact support before completing delivery.');
+      navigate('/delivery/navigation', {
+        state: { order, otpNotice: deliveryOtpDeliveryNotice(delivery) },
+      });
     }
-    catch (error) { setMessage(`Delivery started. Customer OTP could not be sent: ${error.message}`); }
+    catch (error) {
+      navigate('/delivery/navigation', {
+        state: { order, otpError: error.message || 'Could not send the customer OTP. Please try again.' },
+      });
+    } finally { setNavigationStarting(false); }
   };
   const changeAvailability = async event => {
     setBusy(true);
@@ -433,7 +441,7 @@ const DeliveryWorkspace = ({ section = 'dashboard' }) => {
             {!order.deliveryAcceptedAt && <Button variant="contained" onClick={() => accept(order)}>Accept Assignment</Button>}
             {order.deliveryAcceptedAt && !activeStatuses.includes(order.status) && <Button variant="contained" onClick={() => pickup(order)}>Mark Picked Up</Button>}
             {order.status === 'Picked Up' && <Button variant="contained" onClick={() => start(order)}>Mark Out for Delivery</Button>}
-            {order.status === 'Out for Delivery' && <Button variant="contained" startIcon={<NavigationOutlinedIcon />} onClick={() => navigate('/delivery/navigation', { state: { order } })}>Navigate &amp; verify OTP</Button>}
+            {order.status === 'Out for Delivery' && <Button variant="contained" disabled={navigationStarting} startIcon={<NavigationOutlinedIcon />} onClick={() => navigateAndSendOtp(order)}>{navigationStarting ? 'Sending OTP…' : 'Navigate &amp; send OTP'}</Button>}
             <Button color="error" disabled={['DELIVERED', 'CANCELLED'].includes(order.status)} onClick={() => { setCancelOrder(order); setCancelReason(''); }}>Cancel Delivery</Button>
           </Box>
         </Box>)}

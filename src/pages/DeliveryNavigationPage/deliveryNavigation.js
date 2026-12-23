@@ -63,6 +63,19 @@ export const navigationPrerequisiteMessage = (order, address) => {
   return '';
 };
 
+export const deliveryOtpDeliveryNotice = (delivery) => {
+  if (delivery?.notificationDelivered && delivery?.emailDelivered) {
+    return 'The customer received the OTP in notifications and by email.';
+  }
+  if (delivery?.notificationDelivered) {
+    return 'The customer received the OTP in notifications; email delivery was unavailable.';
+  }
+  if (delivery?.emailDelivered) {
+    return 'The customer received the OTP by email; app notification delivery was unavailable.';
+  }
+  return 'The OTP could not be delivered. Contact support before completing delivery.';
+};
+
 export const readBrowserPosition = (geolocation = globalThis.navigator?.geolocation) => new Promise((resolve, reject) => {
   if (!geolocation?.getCurrentPosition) {
     reject(new Error('Location is not supported by this browser.'));
