@@ -16,12 +16,12 @@ export function notificationDetailFields(notification = {}) {
   ];
 
   if (recipient && !UUID_PATTERN.test(String(recipient).trim())) {
-    fields.push(['Recipient', recipient]);
+    fields.push(['Sent to', recipient]);
   }
   if (notification.orderNumber) fields.push(['Order', notification.orderNumber]);
   fields.push(
-    ['Type', friendly(notification.notificationType || notification.type || 'Unavailable')],
-    ['Status', friendly(status || 'Unavailable')],
+    ['Notification type', friendly(notification.notificationType || notification.type || 'Unavailable')],
+    ['Delivery status', friendly(status || 'Unavailable')],
     ['Channel', friendly(notification.channel || 'Unavailable')],
   );
 
