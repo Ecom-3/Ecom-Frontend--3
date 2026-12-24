@@ -32,6 +32,7 @@ const CustomerFeaturePage = lazy(() => import("./pages/CustomerFeaturePage/Custo
 const AdminWorkspace = lazy(() => import("./pages/AdminWorkspace/AdminWorkspace"));
 const DeliveryWorkspace = lazy(() => import("./pages/DeliveryWorkspace/DeliveryWorkspace"));
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
+import RouteLoadError from "./components/RouteLoadError/RouteLoadError";
 const StatusPage = lazy(() => import("./pages/StatusPage/StatusPage"));
 const CheckoutPage = lazy(() => import("./pages/CheckoutPage/CheckoutPage"));
 const RoleLoginPage = lazy(() => import("./pages/RoleLoginPage/RoleLoginPage"));
@@ -48,6 +49,7 @@ const router = createBrowserRouter([
   {
     path: "/",
     element: <App />,
+    errorElement: <RouteLoadError />,
     children: [
       { path: "forgot-password", element: <Login key="forgot" initialMode="forgot" /> },
       { path: "mobile-login", element: <Login key="mobile" initialMode="mobile" /> },
