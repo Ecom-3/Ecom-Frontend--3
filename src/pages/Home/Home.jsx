@@ -23,8 +23,8 @@ import { AppContext } from '../../context/AppContext';
 import { promotionApplies } from '../../services/promotionScope';
 import { getCategoryProducts, getProducts } from '../../services/catalogApi';
 import { adaptProductList } from '../../services/catalogAdapter';
-import { deliverySummary, storeDeliversTo, deliveryDistanceKm, deliveryProducts, isGlobalProduct, isGlobalStore } from '../../utils/storeDelivery';
-import { filterAndSortProducts, prepareBrowseProduct, parseDeliveryEstimate } from '../../utils/productBrowsing.js';
+import { deliverySummary, storeDeliveryEstimate, storeDeliversTo, deliveryDistanceKm, deliveryProducts, isGlobalProduct, isGlobalStore } from '../../utils/storeDelivery';
+import { filterAndSortProducts, prepareBrowseProduct } from '../../utils/productBrowsing.js';
 import { useBrowseDeliveryQuotes } from '../../hooks/useBrowseDeliveryQuotes';
 import { useOrderableStores } from '../../hooks/useOrderableStores';
 import { getProductReviewsBatch } from '../../services/reviewApi';
@@ -198,7 +198,7 @@ const Home = () => {
       const hasProductOffer = catalogProducts.some((product) => (product.storeId === store.id || product.store === store.name || product.storeName === store.name || (isGlobalStore(store) && product.globalProduct)) && (product.offer || Number(product.compareAtPrice || 0) > Number(product.price || 0)));
       return hasProductOffer;
     };
-    const storeEtaMinutes = (store) => parseDeliveryEstimate(store.deliveryEtaMinutes ?? store.etaMinutes ?? store.estimatedDeliveryMinutes)?.max ?? null;
+    const storeEtaMinutes = (store) => storeDeliveryEstimate(store)?.max ?? null;
     const enriched = baseStores.map((store) => {
       const etaMinutes = storeEtaMinutes(store);
       return {

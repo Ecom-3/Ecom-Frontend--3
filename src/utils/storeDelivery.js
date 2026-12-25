@@ -45,9 +45,16 @@ export const deliverySlotLabel = (method = '') => {
   return 'Standard delivery available';
 };
 
+export const storeDeliveryEstimate = (store = {}) => {
+  const min = store.deliveryEtaMin ?? store.estimatedDeliveryMin;
+  const max = store.deliveryEtaMax ?? store.estimatedDeliveryMax;
+  const range = min != null || max != null ? `${min ?? max}-${max ?? min}` : null;
+  return parseDeliveryEstimate(range || store.deliveryEtaMinutes || store.etaMinutes || store.estimatedDeliveryMinutes);
+};
+
 export const deliverySummary = (store = {}, formatCurrency = (value) => `Rs. ${Number(value || 0).toLocaleString('en-IN')}`) => {
   const radius = Number(store.deliveryRadiusKm || 0);
-  const eta = parseDeliveryEstimate(store.deliveryEtaMinutes);
+  const eta = storeDeliveryEstimate(store);
   const charge = Number(store.deliveryCharge || 0);
   const freeAbove = Number(store.freeDeliveryAbove || 0);
   const modes = parseDeliveryModes(store.deliveryModes);
