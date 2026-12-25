@@ -478,7 +478,7 @@ const StoreManagerProductsPage = () => {
                 <TableCell><Chip size="small" label={stock === null ? 'Stock: —' : 'Stock: ' + stock} sx={{ bgcolor:stock === null ? '#f1f4f6' : stock > 0 ? '#e2f6eb' : '#ffeaec', color:stock === null ? '#64748b' : stock > 0 ? '#087443' : '#bd2832', fontSize:10, fontWeight:800 }}/></TableCell>
                 <TableCell><Chip size="small" label={displayedStatus} sx={{ height:23, bgcolor:available && active ? '#e0f5e7' : '#fff2d8', color:available && active ? '#087443' : '#9a6500', fontSize:10, fontWeight:800 }}/></TableCell>
                 <TableCell align="center" sx={{ whiteSpace:'nowrap' }}>
-                  <Tooltip title="Edit product"><IconButton size="small" aria-label={'Edit ' + product.name} onClick={() => editProduct(product)}><EditOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>
+                  <Tooltip title={product.managerOwned ? 'Edit product details' : 'Edit store listing'}><IconButton size="small" aria-label={(product.managerOwned ? 'Edit product details: ' : 'Edit store listing: ') + product.name} onClick={() => editProduct(product)}><EditOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>
                   <Tooltip title={available ? 'Set unavailable' : 'Set available'}><span><IconButton size="small" aria-label={(available ? 'Set unavailable' : 'Set available') + ': ' + product.name} disabled={availabilityBusyId === String(product.id)} onClick={() => toggleAvailability(product)} sx={{ color:available ? '#07864c' : '#87918d' }}><PowerSettingsNewOutlinedIcon sx={{ fontSize:17 }}/></IconButton></span></Tooltip>
                   <Tooltip title={product.managerOwned ? 'Delete product' : 'Remove from this store'}><IconButton size="small" aria-label={'Delete ' + product.name} color="error" onClick={() => setDeleting(product)}><DeleteOutlineOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>
                 </TableCell>
@@ -522,17 +522,20 @@ const StoreManagerProductsPage = () => {
             <TextField size="small" type="number" label="Price" value={variant.price ?? ''} slotProps={{ htmlInput:{ min:0, step:'0.01' } }} onChange={(event) => updateAsset('variants', index, 'price', event.target.value)}/>
             <TextField size="small" type="number" label="Compare-at price" value={variant.compareAtPrice ?? ''} slotProps={{ htmlInput:{ min:0, step:'0.01' } }} onChange={(event) => updateAsset('variants', index, 'compareAtPrice', event.target.value)}/>
             <Box sx={{ display:'flex', alignItems:'center' }}><FormControlLabel control={<Checkbox checked={variant.active !== false} onChange={(event) => updateAsset('variants', index, 'active', event.target.checked)}/>} label="Active"/><Button color="error" size="small" onClick={() => setField('variants', form.variants.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button></Box>
-            <TextField size="small" label="Variant attributes (JSON or text)" value={variant.attributes || ''} onChange={(event) => updateAsset('variants', index, 'attributes', event.target.value)} sx={{ gridColumn:{ sm:'1 / -1' } }}/>
           </Box>)}
           {form.status !== 'DRAFT' && <Typography variant="caption" color="text.secondary">Active products need at least one active, priced variant.</Typography>}
         </Box>
         <Box sx={{ gridColumn:{ sm:'1 / -1' }, border:'1px solid #d8e4df', borderRadius:2, p:2, display:'grid', gap:1.5 }}>
           <Box sx={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:1 }}><Typography fontWeight={800}>Product images</Typography><Button size="small" onClick={() => setField('images', [...(form.images || []), { url:'', altText:'' }])}>Add Image</Button></Box>
           {errors.images && <Alert severity="error">{errors.images}</Alert>}
-          {(form.images || []).map((image, index) => <Box key={image.id || `image-${index}`} sx={{ display:'grid', gridTemplateColumns:{ xs:'1fr', sm:'2fr 1fr auto' }, gap:1, alignItems:'center' }}>
-            <TextField size="small" type="url" label="Image URL" value={image.url || ''} onChange={(event) => updateAsset('images', index, 'url', event.target.value)} placeholder="Paste an image or Google Drive link" helperText="Share the image so anyone with the link can view it."/>
+          {(form.images || []).map((image, index) => <Box key={image.id || `image-${index}`} sx={{ display:'grid', gridTemplateColumns:{ xs:'1fr', sm:'minmax(0, 2fr) minmax(180px, 1fr) auto' }, gap:1.25, alignItems:'center', p:1.25, border:'1px solid #e1eae6', borderRadius:1.5, bgcolor:'#fbfdfc' }}>
+            <TextField size="small" type="url" label="Image URL" value={image.url || ''} onChange={(event) => updateAsset('images', index, 'url', event.target.value)} placeholder="Paste an image or Google Drive link"/>
             <TextField size="small" label="Alt text" value={image.altText || ''} onChange={(event) => updateAsset('images', index, 'altText', event.target.value)}/>
             <Button color="error" size="small" onClick={() => setField('images', form.images.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
+            {String(image.url || '').trim() && <Box sx={{ gridColumn:'1 / -1', display:'flex', alignItems:'center', gap:1.25, p:1, borderRadius:1.25, bgcolor:'#f2f7f4' }}>
+              <SafeProductImage src={normalizeImageUrl(image.url)} fallback={logo} alt={image.altText || `Product image ${index + 1} preview`} style={{ width:88, height:88, borderRadius:8, objectFit:'cover', border:'1px solid #d8e4df', background:'#fff', flex:'none' }}/>
+              <Box sx={{ minWidth:0 }}><Typography variant="caption" color="text.secondary">Image preview</Typography><Typography variant="body2" sx={{ overflowWrap:'anywhere' }}>{image.altText || 'Add alt text to describe this image.'}</Typography></Box>
+            </Box>}
           </Box>)}
         </Box>
         <FormControlLabel control={<Checkbox checked={form.available !== false} onChange={(event) => setField('available', event.target.checked)}/>} label="Available in my store"/>
@@ -544,6 +547,7 @@ const StoreManagerProductsPage = () => {
       <DialogTitle>Edit Store Listing</DialogTitle>
       <DialogContent sx={{ display:'grid', gap:1.5, pt:'12px !important' }}>
         <Typography>{mappingEditor?.name} · {store?.name || 'your store'}</Typography>
+        <Alert severity="info">This product is managed by Super Admin. Its name, category, description, images, and variants can’t be changed here. You can set a store price override below or update availability from the product list.</Alert>
         <TextField label="Price override" type="number" value={mappingPrice} onChange={(event) => setMappingPrice(event.target.value)} slotProps={{ htmlInput:{ min:0, step:'0.01' } }} helperText="Leave blank to use the product's variant price."/>
       </DialogContent>
       <DialogActions><Button onClick={() => setMappingEditor(null)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={saveStoreListing} disabled={saving || (mappingPrice !== '' && (!Number.isFinite(Number(mappingPrice)) || Number(mappingPrice) < 0))}>{saving ? 'Saving…' : 'Save listing'}</Button></DialogActions>
