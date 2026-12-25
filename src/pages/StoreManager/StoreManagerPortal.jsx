@@ -24,7 +24,7 @@ import ChevronLeftOutlinedIcon from '@mui/icons-material/ChevronLeftOutlined';
 import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../../context/AppContext';
-import { clearDeliveryQuoteCache, createImage, createStoreDeliveryZone, createStoreManagerProduct, createVariant, deleteImage, deleteStoreDeliveryZone, deleteStoreManagerProduct, deleteStoreProduct, deleteVariant, getCategories, getProduct, getStore, getStoreDeliveryZones, getStoreManagerProducts, getStoreProducts, getStores, setStoreManagerProductAvailability, updateStoreProduct, updateImage, updateStore, updateStoreDeliveryZone, updateStoreManagerProduct, updateVariant } from '../../services/catalogApi';
+import { clearDeliveryQuoteCache, createImage, createStoreDeliveryZone, createStoreManagerProduct, createVariant, deleteImage, deleteStoreDeliveryZone, deleteStoreManagerProduct, deleteStoreProduct, deleteVariant, getCategories, getProduct, getStore, getStoreDeliveryZones, getStoreProducts, getStores, setStoreManagerProductAvailability, updateStoreProduct, updateImage, updateStore, updateStoreDeliveryZone, updateStoreManagerProduct, updateVariant } from '../../services/catalogApi';
 import { getAllInventories } from '../../services/inventoryApi.js';
 import { adaptProduct, adaptStoreProduct } from '../../services/catalogAdapter.js';
 import { collectionStore, staffProfileStore } from '../../services/localDataService';
@@ -202,11 +202,7 @@ const blankManagerProduct = (categoryId = '') => ({
 
 const fetchStoreProducts = async (storeId) => {
   if (!storeId) return [];
-  const [managerResponse, assignedResponse] = await Promise.all([
-    getStoreManagerProducts({ size:200, sort:'name,asc' }),
-    getStoreProducts(storeId, { size:200, sort:'name,asc' }),
-  ]);
-  const ownedProducts = Array.isArray(managerResponse) ? managerResponse : managerResponse?.content || managerResponse?.items || [];
+  const assignedResponse = await getStoreProducts(storeId, { size:200, sort:'name,asc' });
   const assignedProducts = (await Promise.all((Array.isArray(assignedResponse) ? assignedResponse : assignedResponse?.content || assignedResponse?.items || [])
     .map(adaptStoreProduct)
     .filter((mapping) => mapping.storeId === storeId && mapping.productId)
@@ -216,11 +212,9 @@ const fetchStoreProducts = async (storeId) => {
         try { product = adaptProduct(await getProduct(mapping.productId, { auth:true })); }
         catch { return null; }
       }
-      return { ...product, id:mapping.productId || product.id, storeProductId:mapping.id, priceOverride:mapping.priceOverride, locationAvailable:mapping.available, managerOwned:false };
+      return { ...product, id:mapping.productId || product.id, storeProductId:mapping.id, priceOverride:mapping.priceOverride, locationAvailable:mapping.available, managerOwned:String(product.ownerStoreId || '') === String(storeId) };
     }))).filter(Boolean);
-  const byId = new Map(assignedProducts.map((product) => [String(product.id), product]));
-  ownedProducts.forEach((product) => byId.set(String(product.id), { ...product, managerOwned:true }));
-  return [...byId.values()].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  return assignedProducts.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 };
 
 const StoreManagerProductsPage = () => {
@@ -237,8 +231,6 @@ const StoreManagerProductsPage = () => {
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [mappingEditor, setMappingEditor] = useState(null);
-  const [mappingPrice, setMappingPrice] = useState('');
   const [availabilityBusyId, setAvailabilityBusyId] = useState('');
   const [form, setForm] = useState(blankManagerProduct());
   const [errors, setErrors] = useState({});
@@ -304,36 +296,7 @@ const StoreManagerProductsPage = () => {
   };
 
   const editProduct = (product) => {
-    if (product.managerOwned) {
-      openEdit(product);
-      return;
-    }
-    setMappingEditor(product);
-    setMappingPrice(product.priceOverride == null ? '' : String(product.priceOverride));
-  };
-
-  const saveStoreListing = async () => {
-    if (!mappingEditor?.storeProductId) return;
-    setSaving(true);
-    setError('');
-    setNotice('');
-    try {
-      await updateStoreProduct(mappingEditor.storeProductId, {
-        storeId:store.id,
-        storeName:store.name,
-        productId:mappingEditor.id,
-        available:mappingEditor.locationAvailable !== false,
-        priceOverride:mappingPrice.trim() === '' ? null : Number(mappingPrice),
-      });
-      setMappingEditor(null);
-      setNotice('Store product updated.');
-      try { await reloadProducts(); }
-      catch { setError('Product was updated, but the list could not be refreshed. Reload the page to see the latest data.'); }
-    } catch (reason) {
-      setError(reason?.message || 'Store product could not be updated.');
-    } finally {
-      setSaving(false);
-    }
+    if (product.managerOwned) openEdit(product);
   };
 
   const saveProduct = async () => {
@@ -445,6 +408,7 @@ const StoreManagerProductsPage = () => {
       <Button variant="contained" onClick={openCreate} disabled={storeLoading || !store?.id || loading}>Create Product</Button>
     </Box>
     {storeError && <Alert severity="warning" sx={{ mb:2 }}>{storeError}</Alert>}
+    {products.some((product) => !product.managerOwned) && <Alert severity="info" sx={{ mb:2 }}>Products managed by Super Admin are read-only here. You can change their availability or remove them from this store.</Alert>}
     {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
     {notice && <Alert severity="success" sx={{ mb:2 }}>{notice}</Alert>}
     <Box sx={{ display:'flex', gap:1.5, mb:2, alignItems:'center', flexWrap:'wrap' }}>
@@ -478,7 +442,7 @@ const StoreManagerProductsPage = () => {
                 <TableCell><Chip size="small" label={stock === null ? 'Stock: —' : 'Stock: ' + stock} sx={{ bgcolor:stock === null ? '#f1f4f6' : stock > 0 ? '#e2f6eb' : '#ffeaec', color:stock === null ? '#64748b' : stock > 0 ? '#087443' : '#bd2832', fontSize:10, fontWeight:800 }}/></TableCell>
                 <TableCell><Chip size="small" label={displayedStatus} sx={{ height:23, bgcolor:available && active ? '#e0f5e7' : '#fff2d8', color:available && active ? '#087443' : '#9a6500', fontSize:10, fontWeight:800 }}/></TableCell>
                 <TableCell align="center" sx={{ whiteSpace:'nowrap' }}>
-                  <Tooltip title={product.managerOwned ? 'Edit product details' : 'Edit store listing'}><IconButton size="small" aria-label={(product.managerOwned ? 'Edit product details: ' : 'Edit store listing: ') + product.name} onClick={() => editProduct(product)}><EditOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>
+                  {product.managerOwned && <Tooltip title="Edit product details"><IconButton size="small" aria-label={'Edit product details: ' + product.name} onClick={() => editProduct(product)}><EditOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>}
                   <Tooltip title={available ? 'Set unavailable' : 'Set available'}><span><IconButton size="small" aria-label={(available ? 'Set unavailable' : 'Set available') + ': ' + product.name} disabled={availabilityBusyId === String(product.id)} onClick={() => toggleAvailability(product)} sx={{ color:available ? '#07864c' : '#87918d' }}><PowerSettingsNewOutlinedIcon sx={{ fontSize:17 }}/></IconButton></span></Tooltip>
                   <Tooltip title={product.managerOwned ? 'Delete product' : 'Remove from this store'}><IconButton size="small" aria-label={'Delete ' + product.name} color="error" onClick={() => setDeleting(product)}><DeleteOutlineOutlinedIcon sx={{ fontSize:17 }}/></IconButton></Tooltip>
                 </TableCell>
@@ -542,15 +506,6 @@ const StoreManagerProductsPage = () => {
         {!categories.length && <Alert severity="warning" sx={{ gridColumn:{ sm:'1 / -1' } }}>No catalog categories are available. Ask an administrator to add a category before creating products.</Alert>}
       </DialogContent>
       <DialogActions><Button onClick={() => setDialog(false)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={saveProduct} disabled={saving || !categories.length}>{saving ? 'Saving…' : 'Save Product'}</Button></DialogActions>
-    </Dialog>
-    <Dialog open={Boolean(mappingEditor)} onClose={() => !saving && setMappingEditor(null)} fullWidth maxWidth="xs">
-      <DialogTitle>Edit Store Listing</DialogTitle>
-      <DialogContent sx={{ display:'grid', gap:1.5, pt:'12px !important' }}>
-        <Typography>{mappingEditor?.name} · {store?.name || 'your store'}</Typography>
-        <Alert severity="info">This product is managed by Super Admin. Its name, category, description, images, and variants can’t be changed here. You can set a store price override below or update availability from the product list.</Alert>
-        <TextField label="Price override" type="number" value={mappingPrice} onChange={(event) => setMappingPrice(event.target.value)} slotProps={{ htmlInput:{ min:0, step:'0.01' } }} helperText="Leave blank to use the product's variant price."/>
-      </DialogContent>
-      <DialogActions><Button onClick={() => setMappingEditor(null)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={saveStoreListing} disabled={saving || (mappingPrice !== '' && (!Number.isFinite(Number(mappingPrice)) || Number(mappingPrice) < 0))}>{saving ? 'Saving…' : 'Save listing'}</Button></DialogActions>
     </Dialog>
     <Dialog open={Boolean(deleting)} onClose={() => !saving && setDeleting(null)}>
       <DialogTitle>Delete store product?</DialogTitle>

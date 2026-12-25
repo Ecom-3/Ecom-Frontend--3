@@ -211,6 +211,7 @@ export const adaptProduct = (product) => {
     deliveryNotes: product?.deliveryNotes || product?.store?.deliveryNotes || '',
     available: product?.available ?? true,
     globalProduct: product?.globalProduct === true,
+    ownerStoreId: product?.ownerStoreId || null,
     rating: product?.rating || 0,
     featured: (product?.featured ?? false) ? 'Yes' : 'No',
     special: (product?.special ?? false) ? 'Yes' : 'No',
